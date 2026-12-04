@@ -1,10 +1,10 @@
 /* Service worker: app offline beschikbaar maken en foto's uit IndexedDB tonen. */
-const VERSIE = 'km-20261204112145';
+const VERSIE = 'km-20261204112606';
 const BESTANDEN = [
   './', './index.html', './local.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png',
   './fonts/maven-pro-latin-400-normal.woff2', './fonts/maven-pro-latin-700-normal.woff2', './fonts/maven-pro-latin-900-normal.woff2',
-  './vendor/xlsx.full.min.js', './vendor/jspdf.umd.min.js', './vendor/exifr.full.umd.js', './vendor/exceljs.min.js',
+  './vendor/xlsx.full.min.js', './vendor/jspdf.umd.min.js', './vendor/exifr.full.umd.js', './vendor/exceljs.min.js', './vendor/leaflet/leaflet.js', './vendor/leaflet/leaflet.css',
   './assets/dh-automation-technology_op-blauw.png', './assets/dh-automation-technology_op-wit.png',
   './assets/dh-production-systems_op-wit.png', './assets/dh-logistic-systems_op-wit.png', './assets/dh-software-solutions_op-wit.png'
 ];

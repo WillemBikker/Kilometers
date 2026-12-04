@@ -393,6 +393,13 @@ a.btn{text-decoration:none}
  <div data-tab="plekken" hidden>
   <section>
       <h2>Plekken</h2>
+      <div class="gcard hide" id="mapCard">
+        <div class="gh"><div><h3>Kaart</h3><p class="gsub">Je plekken en de ritten ertussen, laatste 12 maanden</p></div><div class="kpi" id="k_map"></div></div>
+        <div class="seg2" role="group" aria-label="Wat tonen"><button class="btn small" type="button" data-map="beide" aria-pressed="true">Plekken en ritten</button><button class="btn small" type="button" data-map="plek" aria-pressed="false">Alleen plekken</button></div>
+        <div id="map" style="height:340px;border-radius:12px;overflow:hidden;background:var(--line)"></div>
+        <div class="lg" style="margin-top:8px"><span><i style="background:#173370;border-radius:50%"></i>Klant</span><span><i style="background:#2eb0de;border-radius:50%"></i>Leverancier</span><span><i style="background:#ed6600;border-radius:50%"></i>Werk</span><span><i style="background:#6b6b6b;border-radius:50%"></i>Thuis</span><span><i style="background:#9aa3b5;border-radius:50%"></i>Overig</span></div>
+        <p class="note uitleg" id="mapNote">Grotere stip = vaker geweest; dikkere lijn = vaker gereden. De lijnen zijn hemelsbreed, niet de echte route. Tik op een plek voor details. Kaart: © OpenStreetMap-bijdragers.</p>
+      </div>
       <p class="note uitleg" style="margin-top:-6px">Opgeslagen plekken. Ben je volgens een foto of de locatie van je telefoon dicht bij een van deze plekken, dan vraagt de app of je daar bent. Een plek op adres wordt dan ook exact vastgelegd.</p>
       <div class="fbar" style="margin:12px 0 0"><label class="btn small" for="impFile">Importeer plekken uit oude kilometerbon (.xlsx)</label><input id="impFile" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hide"></div>
       <p class="note" id="impMsg" role="status" style="margin:6px 0 0"></p>
@@ -1248,6 +1255,32 @@ $('#plekQ').addEventListener('click',ev=>{
   if(d.plekStap==='klaar')setTimeout(()=>{const i=$('#fStand');if(i&&(!i.value||d.standAutoVal!=null))i.focus()},30);
 });
 let pEdit=null;
+/* ---------- kaart (lokaal, Leaflet + OpenStreetMap) ---------- */
+let lmap=null,lLayer=null,mapMode='beide',mapLoading=null;
+const MAPC={Klant:'#173370',Leverancier:'#2eb0de',Werk:'#ed6600',Thuis:'#6b6b6b',Overig:'#9aa3b5'};
+function loadLeaflet(){if(window.L)return Promise.resolve();if(mapLoading)return mapLoading;
+  const l=document.createElement('link');l.rel='stylesheet';l.href='vendor/leaflet/leaflet.css';document.head.appendChild(l);
+  return mapLoading=loadScript('vendor/leaflet/leaflet.js')}
+async function renderMap(){
+  if(!LOCAL)return;const card=$('#mapCard');card.classList.remove('hide');
+  if(location.hash!=='#plekken')return;
+  try{await loadLeaflet()}catch(e){$('#mapNote').textContent='De kaart kon niet worden geladen.';return}
+  if(!lmap){lmap=L.map('map',{zoomControl:true,attributionControl:true});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(lmap);lLayer=L.layerGroup().addTo(lmap)}
+  lLayer.clearLayers();
+  const R=R12(),cnt={},kmTo={},pairs={};
+  for(const x of R){const b=x.e.loc&&x.e.loc.plekId,a=x.vl&&x.vl.plekId;if(b){cnt[b]=(cnt[b]||0)+1;kmTo[b]=(kmTo[b]||0)+x.km}if(a&&b&&a!==b){const k=[a,b].sort().join('|');pairs[k]=(pairs[k]||0)+1}}
+  const P=(plekken||[]).filter(hasLoc),zonder=(plekken||[]).length-P.length,max=Math.max(1,...Object.values(cnt)),pmax=Math.max(1,...Object.values(pairs));
+  if(mapMode==='beide')for(const[k,n]of Object.entries(pairs)){const[a,b]=k.split('|').map(plekBy);if(!a||!b||!hasLoc(a)||!hasLoc(b))continue;
+    L.polyline([[a.lat,a.lon],[b.lat,b.lon]],{color:'#173370',weight:1.5+5*Math.sqrt(n/pmax),opacity:.35,interactive:true}).bindTooltip(`${a.naam} ↔ ${b.naam}: ${n}× gereden`).addTo(lLayer)}
+  for(const p of P){const n=cnt[p.id]||0,c=MAPC[p.categorie]||MAPC.Overig;
+    L.circleMarker([p.lat,p.lon],{radius:5+9*Math.sqrt(n/max),color:'#fff',weight:2,fillColor:c,fillOpacity:.95})
+      .bindPopup(`<b>${esc(p.naam)}</b><br>${esc(p.categorie||'')}${p.adres?'<br>'+esc(p.adres):''}<br>${n?n+'× bestemming · '+fmt(kmTo[p.id])+' km':'nog niet naartoe gereden'}${p.bron!=='foto'?'<br><i>positie geschat uit adres</i>':''}`).addTo(lLayer)}
+  kpi('map',`${P.length}<small>plekken op de kaart${zonder?' · '+zonder+' zonder positie':''}</small>`);
+  if(P.length){const bb=L.latLngBounds(P.map(p=>[p.lat,p.lon]));lmap.fitBounds(bb.pad(.15),{maxZoom:13})}else lmap.setView([51.85,5.0],9);
+  setTimeout(()=>lmap.invalidateSize(),60);
+}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-map]');if(!b)return;mapMode=b.dataset.map;document.querySelectorAll('[data-map]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderMap()});
+if(LOCAL){addEventListener('hashchange',()=>{if(location.hash==='#plekken')setTimeout(renderMap,50)});setTimeout(()=>{$('#mapCard').classList.remove('hide');if(location.hash==='#plekken')renderMap()},600)}
 function renderPlekList(){
   const el=$('#pList');if(!el)return;const L=plekken||[];
   const ord=c=>{const i=CATS.indexOf(c);return i<0?99:i};
