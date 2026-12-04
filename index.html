@@ -159,6 +159,7 @@ a.btn{text-decoration:none}
 .info:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .uitleg{background:var(--card);border-radius:10px;padding:10px 12px!important;margin:6px 0 12px!important}
 .est .uitleg{background:rgba(255,255,255,.1);color:#d6e0f5;margin:4px 0 0!important}.est .info{color:#fff;border-color:#fff}.est .info[aria-expanded=true]{background:#fff;color:var(--dh)}
+.gpsc{border:1px solid var(--acc);border-radius:12px;padding:10px 12px;margin:0 0 12px;background:color-mix(in srgb,var(--acc) 7%,transparent)}.pqgps{border-color:var(--acc)}.pqrow.pqgps em{color:var(--acc);font-weight:700}
 .pqk{margin:12px 0 6px;font-weight:700;font-size:14px}
 .pqlist{display:grid;gap:6px}.pqrow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;cursor:pointer}
 .pqrow b{margin-right:6px}.pqrow small{display:block;color:var(--mut);font-size:12px;margin-top:2px}.pqrow em{font-style:normal;color:var(--mut);font-size:12px;white-space:nowrap}
@@ -897,7 +898,7 @@ const catTag=c=>c?`<span class="tag">${esc(c.toLowerCase())}</span>`:'';
 const exLoc=l=>!!l&&(l.bron==='foto'||l.bron==='gps'||(l.bron==='plek'&&l.exact));
 const ownCoord=l=>!!l&&(l.bron==='foto'||l.bron==='gps');
 const fdist=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toLocaleString('nl-NL',{maximumFractionDigits:1})+' km';
-function nearest(loc){let best=null;for(const p of plekken||[]){if(!hasLoc(p))continue;const d=hav(loc,p)*1000,lim=p.bron==='foto'?350:2500;if(d<=lim&&(!best||d<best.d))best={p,d}}return best}
+function nearest(loc){let best=null;for(const p of plekken||[]){if(!hasLoc(p))continue;const d=hav(loc,p)*1000,lim=p.bron==='foto'?350:LOCAL?500:2500;if(d<=lim&&(!best||d<best.d))best={p,d}}return best}
 const geoTried=new Set();
 async function pdok(q){let c=await pdok1(q);if(!c&&q.includes(','))c=await pdok1(q.slice(q.indexOf(',')+1).trim());return c}
 async function pdok1(q){const u='https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?rows=1&fl=centroide_ll,weergavenaam&q='+encodeURIComponent(q);
@@ -916,14 +917,26 @@ async function plekCheck(){
   await geoPlekken();if(draft!==me)return;
   const n=nearest(me.loc);me.kandidaat=n;me.plekStap=n?'vraag':'nieuw';renderPlekQ();updIssues();
 }
-function gpsHtml(d){if(!LOCAL)return'';const g=d.gps;
-  if(!g)return'<p class="note" style="margin:0 0 10px"><span class="spin"></span>Locatie van je telefoon opvragen…</p>';
-  if(g.err)return'';
-  if(g.n)return`<div class="acts" style="margin:0 0 6px"><button class="btn pri" type="button" data-pq="gpsplek">📍 Je bent bij ${esc(g.n.p.naam)}</button></div><p class="note uitleg" style="margin:0 0 10px">Volgens de GPS van je telefoon ben je op ${esc(fdist(g.n.d))} van ${esc(g.n.p.naam)}.</p>`;
-  return`<p class="note" style="margin:0 0 10px">📍 Je bent niet bij een opgeslagen plek. <button class="btn small" type="button" data-pq="gpsnieuw">Deze plek opslaan</button></p>`}
-async function gpsNear(d){let c=null;try{c=await getPosC()}catch(e){d.gps={err:1}}
-  if(c){const n=nearest({lat:c.lat,lon:c.lon});d.gps={c,n}}
-  if(draft===d&&d.plekStap==='kies'){const b=$('#gpsBox');if(b)b.innerHTML=gpsHtml(d)}}
+function gpsHtml(d){if(!LOCAL||d.missing)return'';const g=d.gps;
+  if(!g)return'<div class="gpsc"><p class="note" style="margin:0"><span class="spin"></span>Je locatie bepalen…</p></div>';
+  if(g.err)return`<p class="note" style="margin:0 0 10px">📍 ${g.err===1?'Locatie niet toegestaan. Zet locatie aan voor deze app (Chrome → site-instellingen) om je plek automatisch te herkennen.':'Je locatie kon niet worden bepaald.'}</p>`;
+  if(g.n)return`<div class="gpsc"><p class="pqk" style="margin:0 0 6px">📍 Op basis van je locatie</p><button class="pqrow pqgps" type="button" data-pq="gpsplek"><span><b>${esc(g.n.p.naam)}</b>${g.n.p.categorie?catTag(g.n.p.categorie):''}<small>${esc(fdist(g.n.d))} van je huidige locatie</small></span><em>Kies</em></button></div>`;
+  const near=g.near||[];
+  return`<div class="gpsc"><p class="pqk" style="margin:0 0 6px">📍 Je bent niet bij een opgeslagen plek</p>${g.adres?`<p style="margin:0 0 8px">${esc(g.adres)}</p>`:''}
+    <div class="acts" style="margin:0 0 8px"><button class="btn small pri" type="button" data-pq="gpsnieuw">Opslaan als nieuwe plek</button>${g.adres?'<button class="btn small" type="button" data-pq="gpslos">Alleen voor deze rit</button>':''}</div>
+    ${near.length?`<p class="note" style="margin:0 0 6px">Of bedoel je een plek in de buurt?</p><div class="pqlist">${near.map(x=>`<button class="pqrow" type="button" data-pq="kiesplek" data-id="${esc(x.p.id)}"><span><b>${esc(x.p.naam)}</b>${x.p.categorie?catTag(x.p.categorie):''}</span><em>${esc(fdist(x.d))}</em></button>`).join('')}</div>`:''}</div>`}
+async function pdokRev(c){try{const j=await (await fetch(`https://api.pdok.nl/bzk/locatieserver/search/v3_1/reverse?lat=${c.lat}&lon=${c.lon}&rows=1&type=adres`)).json();const x=j&&j.response&&j.response.docs&&j.response.docs[0];return x&&x.weergavenaam||''}catch(e){return''}}
+async function gpsNear(d){let c=null;
+  try{c=await getPosC()}catch(e){d.gps={err:e&&e.code===1?1:2}}
+  if(c){const n=nearest({lat:c.lat,lon:c.lon});d.gps={c,n};
+    if(!n){d.gps.near=(plekken||[]).filter(hasLoc).map(p=>({p,d:hav(c,p)*1000})).filter(x=>x.d<15000).sort((a,b)=>a.d-b.d).slice(0,3);
+      upd(d);d.gps.adres=await pdokRev(c)}}
+  upd(d);
+  function upd(d){if(draft===d&&d.plekStap==='kies'){const b=$('#gpsBox');if(b)b.innerHTML=gpsHtml(d);const L=document.querySelectorAll('#plekQ .pqlist:not(#pqRes) .pqrow[data-pq=kiesplek]');if(d.gps&&d.gps.n)L.forEach(x=>{if(x.dataset.id===d.gps.n.p.id&&!x.closest('.gpsc'))x.remove()})}}
+}
+/* leer de exacte positie van een plek als je hem kiest terwijl je GPS dichtbij is */
+function leerPos(d,p){if(!LOCAL||!d.gps||!d.gps.c||d.missing||!p||p.bron==='foto')return;const c=d.gps.c;if(c.acc&&c.acc>100)return;
+  if(hasLoc(p)&&hav(c,p)*1000<1000){p.lat=c.lat;p.lon=c.lon;p.bron='foto';savePrefs()}}
 function pqRow(p,vl,a){const k=vl&&!samePl(vl,plLoc(p))?kmBetween(vl,plLoc(p),null):null;
   return `<button class="pqrow" type="button" data-pq="kiesplek" data-id="${esc(p.id)}"><span><b>${esc(p.naam)}</b>${p.categorie?catTag(p.categorie):''}${a&&p.adres?`<small>${esc(p.adres)}</small>`:''}</span><em>${k?'±'+esc(fmt(k.km))+' km':''}</em></button>`}
 function voorstelPlekken(d,vl,skip){
@@ -959,8 +972,8 @@ function renderPlekQ(){
     el.innerHTML=`<div class="sug"><h3>Van: waar vertrok je?</h3><p>Standaard is dat de plek van je vorige stand${pr&&pr.loc&&pr.loc.naam?' ('+esc(pr.loc.naam)+')':''}.</p>
       <div class="acts">${(plekken||[]).map(p=>`<button class="btn small" type="button" data-pq="kiesvanplek" data-id="${esc(p.id)}">${esc(p.naam)}</button>`).join('')}</div>
       <p style="margin:10px 0 0"><button class="btn small" type="button" data-pq="vanreset">Zoals vorige stand</button> <button class="btn small" type="button" data-pq="vanterug" style="border:0;background:none;color:var(--mut)">Terug</button></p></div>`;return}
-  if(d.plekStap==='kies'){if(LOCAL&&!d.gpsTried){d.gpsTried=true;gpsNear(d)}
-    const vl=vanLoc(d),th=thuisPl(),hh=homeHint(d),sug=voorstelPlekken(d,vl,hh&&th?th.id:null);
+  if(d.plekStap==='kies'){if(LOCAL&&!d.gpsTried&&!d.missing){d.gpsTried=true;gpsNear(d)}
+    const vl=vanLoc(d),th=thuisPl(),hh=homeHint(d),sug=voorstelPlekken(d,vl,hh&&th?th.id:null).filter(p=>!(d.gps&&d.gps.n&&d.gps.n.p.id===p.id));
     el.innerHTML=`<div class="sug"><h3>${d.missing?'Missende rit: waar ging je heen?':prevByTime(d)?'Naar: waar ben je nu?':'Waar ben je?'}</h3>
       ${d.missing&&d.missTo&&d.missTo.naam?`<div class="acts" style="margin:0 0 6px"><button class="btn pri" type="button" data-pq="kiesmiss">Naar ${esc(d.missTo.naam)}</button></div><p class="note uitleg" style="margin:0 0 10px">Hier begon de rit daarna. Ging je eerst ergens anders heen, kies dan die plek; dan vraagt de app daarna of er nog een rit mist.</p>`:hh}
       <div id="gpsBox">${gpsHtml(d)}</div>
@@ -985,7 +998,7 @@ function renderPlekQ(){
   el.innerHTML=`<div class="sug"><h3>Nieuwe plek</h3><p>Deze plek staat nog niet in je lijst. Hoe wil je hem noemen?${v?` <br>Voorstel: <b>${esc(v)}</b>`:''}</p>
     <div class="f"><label for="pqNaam">Naam van de plek</label><input id="pqNaam" autocomplete="off" placeholder="typ zelf een naam"></div>
     <div class="two"><div class="f"><label for="pqCat">Categorie</label><select id="pqCat"><option value="">Kies een categorie</option><option>Thuis</option><option>Werk</option><option>Klant</option><option>Leverancier</option><option>Overig</option></select></div>
-    <div class="f"><label for="pqAdres">Adres <span class="opt">optioneel</span></label><input id="pqAdres" autocomplete="off" placeholder="straat, nummer, plaats"></div></div>
+    <div class="f"><label for="pqAdres">Adres <span class="opt">optioneel</span></label><input id="pqAdres" autocomplete="off" placeholder="straat, nummer, plaats" value="${esc(d.gpsAdres||'')}"></div></div>
     <div class="acts"><button class="btn pri" type="button" data-pq="opslaan">Plek opslaan</button><button class="btn" type="button" data-pq="niet">Nu niet opslaan</button></div><p class="note" id="pqMsg"></p>
     ${(plekken||[]).filter(p=>p.bron!=='foto').length?`<p style="margin:12px 0 8px">Of ben je bij een opgeslagen plek waarvan de positie nog niet exact bekend is?</p><div class="acts">${plekken.filter(p=>p.bron!=='foto').map(p=>`<button class="btn small" type="button" data-pq="kies" data-id="${esc(p.id)}">Dit is ${esc(p.naam)}</button>`).join('')}</div>`:''}</div>`;
 }
@@ -995,7 +1008,8 @@ $('#plekQ').addEventListener('click',ev=>{
     d.loc={...d.loc,naam:p.naam,plekId:p.id};$('#fLoc').value=p.naam;d.plekStap='klaar'}
   else if(a==='nee'){d.plekStap='nieuw'}
   else if(a==='gpsplek'){const p=d.gps.n.p;if(p.bron!=='foto'){p.lat=d.gps.c.lat;p.lon=d.gps.c.lon;p.bron='foto';savePrefs()}d.loc={naam:p.naam,plekId:p.id,lat:p.lat,lon:p.lon,bron:'plek',exact:true};$('#fLoc').value=p.naam;d.plekStap='klaar';applyProj(d,p.id,'')}
-  else if(a==='gpsnieuw'){d.loc={lat:d.gps.c.lat,lon:d.gps.c.lon,bron:'gps',naam:''};d.kandidaat=null;d.plekStap='nieuw'}
+  else if(a==='gpsnieuw'){d.loc={lat:d.gps.c.lat,lon:d.gps.c.lon,bron:'gps',naam:''};d.kandidaat=null;d.gpsAdres=d.gps.adres||'';d.plekStap='nieuw'}
+  else if(a==='gpslos'){d.loc={lat:d.gps.c.lat,lon:d.gps.c.lon,bron:'gps',naam:d.gps.adres};$('#fLoc').value=d.gps.adres;d.plekStap='klaar'}
   else if(a==='kies'){const p=(plekken||[]).find(x=>x.id===b.dataset.id);if(!p)return;p.lat=d.loc.lat;p.lon=d.loc.lon;p.bron='foto';savePrefs();
     d.loc={...d.loc,naam:p.naam,plekId:p.id};$('#fLoc').value=p.naam;d.plekStap='klaar'}
   else if(a==='niet'){d.plekStap='klaar'}
@@ -1014,7 +1028,7 @@ $('#plekQ').addEventListener('click',ev=>{
   else if(a==='kiesmiss'){const m=d.missTo,pl=m.plekId&&plekBy(m.plekId);d.loc=pl?plLoc(pl):{naam:m.naam,lat:m.lat,lon:m.lon,bron:m.bron,plekId:m.plekId||null};$('#fLoc').value=d.loc.naam;d.plekStap='klaar'}
   else if(a==='kiesplek'){const p=plekBy(b.dataset.id);if(!p)return;
     if(d.missing&&b.dataset.dt){const[dd,tt]=b.dataset.dt.split(' ');if(dd&&tt){$('#fDate').value=dd;$('#fTijd').value=tt;d.datum=dd;d.tijd=tt}}
-    d.loc={naam:p.naam,plekId:p.id,lat:hasLoc(p)?p.lat:null,lon:hasLoc(p)?p.lon:null,bron:hasLoc(p)?'plek':null,exact:p.bron==='foto'};$('#fLoc').value=p.naam;d.plekStap='klaar';
+    leerPos(d,p);d.loc={naam:p.naam,plekId:p.id,lat:hasLoc(p)?p.lat:null,lon:hasLoc(p)?p.lon:null,bron:hasLoc(p)?'plek':null,exact:p.bron==='foto'};$('#fLoc').value=p.naam;d.plekStap='klaar';
     applyProj(d,p.id,b.dataset.proj||'')}
   else if(a==='opslaan2'){const naam=$('#pkNaam').value.trim(),categorie=$('#pkCat').value,adres=$('#pkAdres').value.trim();
     if(!naam){$('#pkMsg').textContent='Vul eerst een naam in.';$('#pkNaam').focus();return}
@@ -1064,7 +1078,7 @@ $('#pForm').addEventListener('submit',async ev=>{ev.preventDefault();
 
 let geoGeweigerd=false;
 function getPosC(){if(lastPos&&Date.now()-lastPosT<120000)return Promise.resolve(lastPos);return getPos().then(c=>{lastPos=c;lastPosT=Date.now();return c})}
-function getPos(){return new Promise((ok,no)=>{try{if(!navigator.geolocation)return no({code:0});navigator.geolocation.getCurrentPosition(p=>ok({lat:+p.coords.latitude.toFixed(5),lon:+p.coords.longitude.toFixed(5)}),no,{enableHighAccuracy:true,timeout:12000,maximumAge:60000})}catch(e){no({code:0})}})}
+function getPos(){return new Promise((ok,no)=>{try{if(!navigator.geolocation)return no({code:0});navigator.geolocation.getCurrentPosition(p=>ok({lat:+p.coords.latitude.toFixed(5),lon:+p.coords.longitude.toFixed(5),acc:Math.round(p.coords.accuracy||0)}),no,{enableHighAccuracy:true,timeout:12000,maximumAge:60000})}catch(e){no({code:0})}})}
 $('#cam2').addEventListener('change',async ev=>{
   const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f||!draft)return;const me=draft,st=$('#status');
   st.className='status';st.innerHTML='<span class="spin"></span>Foto wordt verwerkt…';
@@ -1457,6 +1471,7 @@ function openSheet(d,blob){
   d.plekStap=null;if(d.missing&&d.preLoc){d.loc=d.preLoc;$('#fLoc').value=d.preLoc.naam;d.plekStap='klaar';applyProj(d,d.preLoc.plekId,d.preProj||'')}else if(d.missing){d.plekStap='kies'}else if(!d.id&&hasLoc(d.loc)&&d.loc.bron==='foto')plekCheck();else if(!d.id&&!hasLoc(d.loc)&&!(d.loc&&d.loc.plekId))d.plekStap='kies';renderPlekQ();
   if(blob)readPhoto(blob);else setTimeout(()=>$('#fStand').focus(),50);
   if(LOCAL&&!d.id)fillTemp(d);
+  if(LOCAL&&!d.id&&!d.missing&&!d.gpsTried){d.gpsTried=true;gpsNear(d)}
 }
 async function fillTemp(d){
   if(!LOCAL||localStorage.getItem('km-temp')==='uit'||$('#fTemp').value)return;
