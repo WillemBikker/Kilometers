@@ -268,6 +268,7 @@ a.btn{text-decoration:none}
         <div class="kmr"><input id="rKmMin" inputmode="numeric" autocomplete="off" placeholder="min" aria-label="Minimaal aantal km"><span>tot</span><input id="rKmMax" inputmode="numeric" autocomplete="off" placeholder="max" aria-label="Maximaal aantal km"></div></div>
       <div class="acts2"><span></span><button class="btn small" type="button" id="rReset">Wis filters</button></div>
     </div>
+    <div id="rondBox"></div>
     <div id="rList"></div>
   </section>
  </div>
@@ -1586,6 +1587,17 @@ document.querySelectorAll('.step').forEach(b=>{
 });
 
 /* ---------- ritten, vaste ritten, filters, auto ---------- */
+function rondritten(){return ritten(lastS).filter(x=>x.e.route&&x.vl&&x.e.loc&&x.vl.naam&&x.e.loc.naam&&x.vl.naam.toLowerCase()===x.e.loc.naam.toLowerCase()&&!x.e.rondOk&&x.km>=4)}
+function renderRond(){const box=$('#rondBox');if(!box)return;const L=rondritten();
+  box.innerHTML=L.length?`<div class="sug" style="margin:12px 0"><h3>${L.length} ${L.length===1?'rit':'ritten'} heen en terug via een andere plek</h3><p>Bijvoorbeeld ${esc(L[0].vl.naam)} → ${esc(L[0].e.loc.naam)} via ${esc(L[0].e.route)} (${fmt(L[0].km)} km). Opsplitsen in een heenrit en een terugrit, elk de helft van de kilometers?</p>
+    <div class="acts"><button class="btn pri small" type="button" data-rond="ja">Alle ${L.length} opsplitsen</button><button class="btn small" type="button" data-rond="nee">Zo laten</button></div></div>`:''}
+document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-rond]');if(!b)return;const L=rondritten();b.disabled=true;
+  if(b.dataset.rond==='nee'){const ups=L.map(x=>({...x.e,rondOk:true}));if(store.putMany)await store.putMany(ups);else for(const u of ups)await store.put(u);return}
+  const out=[];for(const x of L){const e=x.e,mid=x.p.stand+Math.ceil(x.km/2),{route,...rest}=e,via=impLoc(route);
+    out.push({...rest,id:e.id+'m',stand:mid,loc:via,correcties:[]});out.push({...rest,van:undefined,t:(e.t||0)+.5});}
+  for(const o of out)if(o.van===undefined)delete o.van;
+  if(store.putMany)await store.putMany(out);else for(const o of out)await store.put(o);
+  flash(L.length+' ritten opgesplitst in heen en terug.')});
 function isGat(p,e){if(!p||!e||e.geenGat||e.van)return false;const km=e.stand-p.stand,dg=dnum(e.datum)-dnum(p.datum);return km>=700||(dg>=7&&km>=400)}
 function ritSoort(vl,loc,e){if(e.sd)return'Privé (SLA)';const a=catOf(vl),b=catOf(loc);return(a==='Thuis'&&b==='Werk')||(a==='Werk'&&b==='Thuis')?'Woon-werk':'Zakelijk'}
 function ritten(s){const r=[];let p=null;for(const e of s){if(e.geschat)continue;if(p&&e.stand>p.stand){const vl=e.van||p.loc;r.push({e,p,vl,km:e.stand-p.stand,van:vl&&vl.naam||'',naar:e.loc&&e.loc.naam||'',vanCat:catOf(vl),naarCat:catOf(e.loc),soort:ritSoort(vl,e.loc,e),best:e.ander?(e.bestuurder||'andere gebruiker'):'',gat:isGat(p,e)})}p=e}return r}
@@ -1683,7 +1695,7 @@ function renderEff(s){
     :'<div class="empty">Voer twee ritten in met de actieradius erbij (zonder te laden ertussen), dan zie je hier hoe efficiënt je rijdt.</div>';
 }
 function render(){try{renderXlCard()}catch(e){}try{renderStilSum()}catch(e){}
-  const s=withDiffs(),last=s[s.length-1];lastS=s;renderEff(s);renderBat(s);renderStyle(s);renderSuggest(s);renderRemind(s);renderOnderhoud();renderMonth();renderSd();renderPlekList();renderTrips();fillXlPer();redrawFigs();renderCmpNote();
+  const s=withDiffs(),last=s[s.length-1];lastS=s;renderEff(s);renderBat(s);renderStyle(s);renderSuggest(s);renderRemind(s);renderOnderhoud();renderMonth();renderSd();renderPlekList();renderTrips();try{renderRond()}catch(e){}fillXlPer();redrawFigs();renderCmpNote();
   const digits=last?String(Math.round(last.stand)).padStart(6,'0'):'000000';
   $('#odo').innerHTML=[...digits].map((c,i)=>`<span class="roll" style="animation-delay:${i*40}ms">${esc(c)}</span>`).join('')+'<span class="u">km</span>';
   $('#since').textContent=last?`Laatste stand op ${fdate(last.datum)}`:'Nog geen stand vastgelegd.';
@@ -2154,6 +2166,10 @@ function importRitten(rows){
       for(const t of T){const id='imp'+t.e;i++;
         if(prevEnd==null||t.b!==prevEnd){if(!have.has(t.b)&&!out.some(x=>x.stand===t.b))out.push({id:'imp'+t.b+'s',datum:t.d,tijd:'',stand:t.b,soort:'Zakelijk',omschrijving:'',akkoord:[],loc:impLoc(t.van),import:true,t:i})}
         const vl=impLoc(t.van),van=prevNaar&&t.van&&t.van.toLowerCase()!==prevNaar.toLowerCase()?vl:null;
+        if(t.route&&t.van&&t.van.toLowerCase()===t.naar.toLowerCase()){const mid=t.b+Math.ceil((t.e-t.b)/2),x={soort:'Zakelijk',omschrijving:'',akkoord:[],...(t.zp==='SLA'||t.zp==='P'?{sd:true}:{}),...(t.proj?{project:t.proj}:{}),import:true};
+          if(!have.has(mid))out.push({...x,id:id+'m',datum:t.d,tijd:'',stand:mid,loc:impLoc(t.route),...(van?{van}:{}),t:i});
+          if(!have.has(t.e))out.push({...x,id,datum:t.d,tijd:'',stand:t.e,loc:impLoc(t.naar),t:i+.5});
+          prevEnd=t.e;prevNaar=t.naar;continue}
         if(!have.has(t.e))out.push({id,datum:t.d,tijd:'',stand:t.e,soort:'Zakelijk',omschrijving:'',akkoord:[],loc:impLoc(t.naar),...(van?{van}:{}),...(t.route?{route:t.route}:{}),...(t.zp==='SLA'||t.zp==='P'?{sd:true}:{}),...(t.proj?{project:t.proj}:{}),import:true,t:i});
         prevEnd=t.e;prevNaar=t.naar}
       $('#impMsg').innerHTML='<span class="spin"></span>Ritten worden toegevoegd…';
