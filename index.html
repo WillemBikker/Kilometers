@@ -286,10 +286,9 @@ a.btn{text-decoration:none}
       <div class="fig" id="g8" style=height:230px><svg role="img" aria-label="Opgetelde kilometers dit jaar tegenover vorig jaar"></svg></div>
     </div>
     <div class="gcard" id="c_g9">
-      <div class="gh"><div><h3>Privé tijdens SLA</h3><p class="gsub">Opgeteld per jaar, tegenover 500 km</p></div><div class="kpi" id="k_g9"></div></div>
-      <div class="lg"><span><i style="background:var(--acc)"></i>Privé (SLA) dit jaar</span><span><i class="dash"></i>Prognose</span><span><i style="background:var(--err)"></i>Grens 500 km</span></div>
-      <div class="fig" id="g9" style=height:210px><svg role="img" aria-label="Privékilometers tijdens SLA tegenover de grens van 500 km"></svg></div>
-      <p class="note uitleg">Met een auto van de zaak geldt in Nederland de bijtelling als je meer dan 500 km per jaar privé rijdt. Dat telt per kalenderjaar. Of en hoe dit voor jou geldt, hangt af van je afspraken met DH; check dat bij HR of je adviseur.</p>
+      <div class="gh"><div><h3>Privé tijdens SLA</h3><p class="gsub">Opgeteld per jaar, met vorig jaar en een prognose</p></div><div class="kpi" id="k_g9"></div></div>
+      <div class="lg"><span><i style="background:var(--acc)"></i>Privé (SLA) dit jaar</span><span><i class="dash"></i>Prognose</span><span><i style="background:var(--mut)"></i>Vorig jaar</span></div>
+      <div class="fig" id="g9" style=height:210px><svg role="img" aria-label="Opgetelde privékilometers tijdens SLA"></svg></div>
     </div>
     <div class="gcard" id="c_g10">
       <div class="gh"><div><h3>Waar rijd je heen</h3><p class="gsub">Kilometers per bestemming, laatste 12 maanden</p></div><div class="kpi" id="k_g10"></div></div>
@@ -716,10 +715,12 @@ fig('#g8',(W,H)=>{
   return cumLines(W,H,S,{today:t});
 });
 fig('#g9',(W,H)=>{
-  const R=ritten(lastS).filter(x=>x.e.sd),y=yr(),a=cumOf(R,y),t=doy(today()),pr=a.tot?prognose(R,y,a.tot):null;
-  const over=a.tot>500;kpi('g9',`${fmt(a.tot)} km<small>${over?fmt(a.tot-500)+' km boven 500':'nog '+fmt(500-a.tot)+' km tot 500'}${pr&&!over?' · prognose ±'+fmt(pr):''}</small>`,over||(pr&&pr>500));
-  const S=[{pts:[[0,0],...a.pts,[t,a.tot]],col:'var(--acc)',fill:1,end:1}];if(pr)S.push({pts:[[t,a.tot],[365,pr]],col:'var(--acc)',dash:1,w:2});
-  return cumLines(W,H,S,{min:600,hline:500,hlab:'500 km',today:t});
+  const R=ritten(lastS).filter(x=>x.e.sd),y=yr(),a=cumOf(R,y),b=cumOf(R,String(+y-1)),t=doy(today()),pr=a.tot?prognose(R,y,a.tot):null;
+  kpi('g9',`${fmt(a.tot)} km<small>${pr?'prognose ±'+fmt(pr)+' km':'dit jaar'}</small>`);
+  if(!a.pts.length&&!b.pts.length)return empty(W,H,'Nog geen privéritten tijdens SLA');
+  const S=[];if(b.pts.length)S.push({pts:[[0,0],...b.pts,[365,b.tot]],col:'var(--mut)',w:2});
+  S.push({pts:[[0,0],...a.pts,[t,a.tot]],col:'var(--acc)',fill:1,end:1});if(pr)S.push({pts:[[t,a.tot],[365,pr]],col:'var(--acc)',dash:1,w:2});
+  return cumLines(W,H,S,{min:100,today:t});
 });
 function hbars(W,H,items,unit,id){
   if(!items.length)return null;if(id){const f=$(id),want=items.length*38+8;if(f&&Math.abs(H-want)>2){f.style.height=want+'px';return ''}}const P={l:Math.min(150,Math.max(70,W*.34)),r:58,t:4,b:4},n=items.length,rowH=(H-P.t-P.b)/n,bh=Math.min(22,rowH*.62),max=Math.max(...items.map(x=>x.v)),iw=W-P.l-P.r;
