@@ -121,6 +121,11 @@ input.bigin{font:900 30px "Maven Pro",sans-serif;letter-spacing:.02em;color:var(
 .ch{font:700 17px/1.2 Arial,"Liberation Sans",sans-serif;margin:24px 0 8px}
 .lg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-bottom:6px}
 .lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.gnav{display:flex;gap:6px;overflow-x:auto;margin:0 0 4px;padding:2px}.gnav button{flex:0 0 auto;font:700 14px/1 Arial,"Liberation Sans",sans-serif;padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}.gnav button[aria-selected=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.gcard{background:var(--card);border-radius:16px;padding:16px 16px 12px;margin:14px 0}.gcard .fig{margin-top:4px}
+.gh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}.gh h3{margin:0;font:700 16px/1.25 Arial,"Liberation Sans",sans-serif}.gsub{margin:3px 0 0;font-size:13px;color:var(--mut)}
+.gh>div:first-child{flex:1;min-width:0}.kpi{flex:0 0 auto;max-width:46%;text-align:right;font:900 22px/1.05 "Maven Pro",sans-serif;color:var(--blue);overflow-wrap:anywhere}.kpi small{display:block;margin-top:4px;font:400 12px/1.2 Arial,"Liberation Sans",sans-serif;color:var(--mut)}.kpi.warn{color:var(--err)}
+.lg i.dash{width:14px;height:0;border-top:2px dashed var(--mut);border-radius:0;vertical-align:middle}
 .fig{position:relative;height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 :root{--c3:#b3b3b3}.opt{font-weight:400;color:var(--mut)}
 [hidden]{display:none!important}
@@ -269,38 +274,85 @@ a.btn{text-decoration:none}
  <div data-tab="grafieken" hidden>
   <section>
     <h2>Grafieken</h2>
-    <p class="note uitleg" style="margin-top:-6px">Werken zichzelf bij met elke nieuwe stand.</p>
-    <h3 class="ch">Kilometers per maand</h3>
-    <div class="fig" id="g1"><svg role="img" aria-label="Kilometers per maand"></svg></div>
-    <h3 class="ch">Rendement per maand</h3>
-    <div class="lg"><span><i style="background:var(--blue)"></i>85% of hoger</span><span><i style="background:var(--acc)"></i>onder 85%</span><span>streep = 100%</span><span>onder de maand: gem. buitentemperatuur</span></div>
-    <div class="fig" id="g2"><svg role="img" aria-label="Rendement van de actieradius per maand"></svg></div>
-    <h3 class="ch">Rendement en buitentemperatuur</h3>
-    <div class="lg"><span><i style="background:var(--blue);border-radius:50%"></i>Rit (groter = meer km)</span><span><i style="background:var(--acc)"></i>Trendlijn</span></div>
-    <div class="fig" id="g5"><svg role="img" aria-label="Rendement per rit uitgezet tegen de gemiddelde buitentemperatuur"></svg></div>
-    <p class="note uitleg dyn" id="tempNote"></p>
-    <h3 class="ch">Actieradius door de tijd</h3>
-    <div class="lg"><span><i style="background:var(--blue)"></i>Actieradius</span><span><i style="background:var(--acc);border-radius:50%"></i>Na laden</span></div>
-    <div class="fig" id="g3"><svg role="img" aria-label="Actieradius door de tijd met laadmomenten"></svg></div>
-    <h3 class="ch">Vergelijking met vorig jaar</h3>
-    <div class="seg2" role="group" aria-label="Wat vergelijken"><button class="btn small" type="button" data-cmp="eff" aria-pressed="true">Rendement</button><button class="btn small" type="button" data-cmp="km" aria-pressed="false">Kilometers</button></div>
-    <div class="lg" id="cmpLeg"></div>
-    <div class="fig" id="g6"><svg role="img" aria-label="Per maand dit jaar naast vorig jaar"></svg></div>
-    <p class="note uitleg dyn" id="cmpNote"></p>
-  </section>
-  <section id="accuSec">
-    <h2>Accu</h2>
+    <div class="gnav" role="tablist" aria-label="Soort grafieken"><button type="button" data-gcat="km" aria-selected="true">Kilometers</button><button type="button" data-gcat="verbruik" aria-selected="false">Verbruik</button><button type="button" data-gcat="accu" aria-selected="false">Accu &amp; laden</button></div>
+   <div data-gc="km">
+    <div class="gcard" id="c_g1">
+      <div class="gh"><div><h3>Kilometers per maand</h3><p class="gsub">Alle gereden kilometers</p></div><div class="kpi" id="k_g1"></div></div>
+      <div class="fig" id="g1" style=height:220px><svg role="img" aria-label="Kilometers per maand"></svg></div>
+    </div>
+    <div class="gcard" id="c_g8">
+      <div class="gh"><div><h3>Jaar tot nu toe</h3><p class="gsub">Opgeteld, met vorig jaar en een prognose</p></div><div class="kpi" id="k_g8"></div></div>
+      <div class="lg"><span><i style="background:var(--blue)"></i>Dit jaar</span><span><i style="background:var(--mut)"></i>Vorig jaar</span><span><i class="dash"></i>Prognose</span></div>
+      <div class="fig" id="g8" style=height:230px><svg role="img" aria-label="Opgetelde kilometers dit jaar tegenover vorig jaar"></svg></div>
+    </div>
+    <div class="gcard" id="c_g9">
+      <div class="gh"><div><h3>Privé tijdens SLA</h3><p class="gsub">Opgeteld per jaar, tegenover 500 km</p></div><div class="kpi" id="k_g9"></div></div>
+      <div class="lg"><span><i style="background:var(--acc)"></i>Privé (SLA) dit jaar</span><span><i class="dash"></i>Prognose</span><span><i style="background:var(--err)"></i>Grens 500 km</span></div>
+      <div class="fig" id="g9" style=height:210px><svg role="img" aria-label="Privékilometers tijdens SLA tegenover de grens van 500 km"></svg></div>
+      <p class="note uitleg">Met een auto van de zaak geldt in Nederland de bijtelling als je meer dan 500 km per jaar privé rijdt. Dat telt per kalenderjaar. Of en hoe dit voor jou geldt, hangt af van je afspraken met DH; check dat bij HR of je adviseur.</p>
+    </div>
+    <div class="gcard" id="c_g10">
+      <div class="gh"><div><h3>Waar rijd je heen</h3><p class="gsub">Kilometers per bestemming, laatste 12 maanden</p></div><div class="kpi" id="k_g10"></div></div>
+      <div class="seg2" role="group" aria-label="Indeling"><button class="btn small" type="button" data-g10="cat" aria-pressed="true">Categorie</button><button class="btn small" type="button" data-g10="plek" aria-pressed="false">Plek</button><button class="btn small" type="button" data-g10="klant" aria-pressed="false">Klanten</button></div>
+      <div class="fig" id="g10" style=height:240px><svg role="img" aria-label="Kilometers per bestemming"></svg></div>
+    </div>
+    <div class="gcard" id="c_g11">
+      <div class="gh"><div><h3>Kilometers per project</h3><p class="gsub">Ritten met een projectnummer, laatste 12 maanden</p></div><div class="kpi" id="k_g11"></div></div>
+      <div class="fig" id="g11" style=height:240px><svg role="img" aria-label="Kilometers per projectnummer"></svg></div>
+    </div>
+    <div class="gcard" id="c_g12">
+      <div class="gh"><div><h3>Wanneer rijd je</h3><p class="gsub">Kilometers per dag en aankomsttijd, laatste 12 maanden</p></div><div class="kpi" id="k_g12"></div></div>
+      <div class="fig" id="g12" style=height:250px><svg role="img" aria-label="Kilometers per weekdag en tijdstip"></svg></div>
+    </div>
+   </div>
+   <div data-gc="verbruik" hidden>
+    <div class="gcard" id="c_g2">
+      <div class="gh"><div><h3>Rendement per maand</h3><p class="gsub">Gereden km tegenover verbruikte actieradius</p></div><div class="kpi" id="k_g2"></div></div>
+      <div class="lg"><span><i style="background:var(--blue)"></i>85% of hoger</span><span><i style="background:var(--acc)"></i>onder 85%</span><span>streep = 100%</span><span>onder de maand: gem. buitentemperatuur</span></div>
+      <div class="fig" id="g2"><svg role="img" aria-label="Rendement van de actieradius per maand"></svg></div>
+    </div>
+    <div class="gcard" id="c_g5">
+      <div class="gh"><div><h3>Rendement en buitentemperatuur</h3><p class="gsub">Elke rit als stip; de lijn toont de trend</p></div><div class="kpi" id="k_g5"></div></div>
+      <div class="lg"><span><i style="background:var(--cold);border-radius:50%"></i>Onder 10°C</span><span><i style="background:var(--acc);border-radius:50%"></i>10°C of warmer</span><span><i style="background:var(--ink)"></i>Trend</span><span>groter = meer km</span></div>
+      <div class="fig" id="g5"><svg role="img" aria-label="Rendement per rit uitgezet tegen de gemiddelde buitentemperatuur"></svg></div>
+      <p class="note uitleg dyn" id="tempNote"></p>
+    </div>
+    <div class="gcard" id="c_g6">
+      <div class="gh"><div><h3>Vergelijking met vorig jaar</h3><p class="gsub">Per maand, dit jaar naast vorig jaar</p></div></div>
+      <div class="seg2" role="group" aria-label="Wat vergelijken"><button class="btn small" type="button" data-cmp="eff" aria-pressed="true">Rendement</button><button class="btn small" type="button" data-cmp="km" aria-pressed="false">Kilometers</button></div>
+      <div class="lg" id="cmpLeg"></div>
+      <div class="fig" id="g6"><svg role="img" aria-label="Per maand dit jaar naast vorig jaar"></svg></div>
+      <p class="note uitleg dyn" id="cmpNote"></p>
+    </div>
+   </div>
+   <div data-gc="accu" hidden id="accuSec">
     <div id="suggestAccu"></div>
-    <h3 class="ch">Bereik bij volle lading t.o.v. nieuw</h3>
-    <div class="lg"><span><i style="background:var(--acc)"></i>10°C of warmer</span><span><i style="background:var(--cold)"></i>onder 10°C</span><span>grote stip = na laden</span><span>kleine stip = rit (omgerekend naar volle accu)</span><span><i style="background:var(--blue)"></i>Werkelijk bereik per maand (alle ritten)</span><span>streep = fabriek</span><span>stippel = huidig maximum</span></div>
-    <div class="fig" id="g4"><svg role="img" aria-label="Actieradius bij volle accu vergeleken met de fabriekswaarde"></svg></div>
-    <p class="note uitleg dyn" id="batNote"></p>
-    <p class="note uitleg">De app stelt voor je huidige maximum bij te werken als drie volle ladingen achter elkaar duidelijk afwijken. Ladingen onder 10°C tellen daarvoor niet mee, zodat een koude periode niet als slechtere accu telt.</p>
-    <h3 class="ch">Verbruik zonder rijden</h3>
-    <div class="lg"><span><i style="background:var(--acc)"></i>Voorverwarmen / standkachel</span><span><i style="background:var(--mut)"></i>Stilgestaan</span><span><i style="background:var(--blue)"></i>Verschil bij vertrek</span></div>
-    <div class="fig" id="g7" style="height:200px"><svg role="img" aria-label="Actieradius verloren zonder te rijden, per maand"></svg></div>
-    <p class="note" id="stilSum"></p>
-    <p class="note uitleg">Telt de actieradius die verdween terwijl de auto niet reed: als je een stand invult die gelijk is aan de vorige (bijvoorbeeld na voorverwarmen), of als je actieradius bij vertrek lager is dan waar je vorige rit eindigde, zonder dat je laadde. Dit verbruik telt niet mee in het rendement van je ritten.</p>
+    <div class="gcard" id="c_g4">
+      <div class="gh"><div><h3>Bereik bij volle lading</h3><p class="gsub">Tegenover de fabriekswaarde en je huidige maximum</p></div><div class="kpi" id="k_g4"></div></div>
+      <div class="lg"><span><i style="background:var(--acc)"></i>10°C of warmer</span><span><i style="background:var(--cold)"></i>onder 10°C</span><span>grote stip = na laden</span><span>kleine stip = rit (omgerekend naar volle accu)</span><span><i style="background:var(--blue)"></i>Werkelijk bereik per maand (alle ritten)</span><span>streep = fabriek</span><span>stippel = huidig maximum</span></div>
+      <div class="fig" id="g4"><svg role="img" aria-label="Actieradius bij volle accu vergeleken met de fabriekswaarde"></svg></div>
+      <p class="note uitleg dyn" id="batNote"></p>
+      <p class="note uitleg">De app stelt voor je huidige maximum bij te werken als drie volle ladingen achter elkaar duidelijk afwijken. Ladingen onder 10°C tellen daarvoor niet mee, zodat een koude periode niet als slechtere accu telt.</p>
+    </div>
+    <div class="gcard" id="c_g3">
+      <div class="gh"><div><h3>Actieradius-verloop</h3><p class="gsub">Met laadmomenten en voorverwarmen</p></div><div class="kpi" id="k_g3"></div></div>
+      <div class="seg2" role="group" aria-label="Periode"><button class="btn small" type="button" data-g3="14" aria-pressed="true">2 weken</button><button class="btn small" type="button" data-g3="90" aria-pressed="false">3 maanden</button><button class="btn small" type="button" data-g3="0" aria-pressed="false">Alles</button></div>
+      <div class="lg"><span><i style="background:var(--blue)"></i>Actieradius</span><span><i style="background:var(--acc);border-radius:50%"></i>Na laden</span><span><i style="background:var(--mut);border-radius:50%"></i>Stilstand</span></div>
+      <div class="fig" id="g3"><svg role="img" aria-label="Actieradius door de tijd met laadmomenten"></svg></div>
+    </div>
+    <div class="gcard" id="c_g13">
+      <div class="gh"><div><h3>Laadgedrag</h3><p class="gsub">Bij welke actieradius je gaat laden</p></div><div class="kpi" id="k_g13"></div></div>
+      <div class="fig" id="g13" style=height:210px><svg role="img" aria-label="Aantal laadmomenten per actieradius vóór het laden"></svg></div>
+      <p class="note uitleg">De actieradius vóór het laden is de stand aan het eind van je vorige rit. Laad je vaak pas onder de 50 km, dan rijd je de accu ver leeg; regelmatig laden tussen 20% en 80% is beter voor de levensduur.</p>
+    </div>
+    <div class="gcard" id="c_g7">
+      <div class="gh"><div><h3>Verbruik zonder rijden</h3><p class="gsub">Voorverwarmen, stilstaan en verschil bij vertrek</p></div><div class="kpi" id="k_g7"></div></div>
+      <div class="lg"><span><i style="background:var(--acc)"></i>Voorverwarmen / standkachel</span><span><i style="background:var(--mut)"></i>Stilgestaan</span><span><i style="background:var(--blue)"></i>Verschil bij vertrek</span></div>
+      <div class="fig" id="g7" style=height:200px><svg role="img" aria-label="Actieradius verloren zonder te rijden, per maand"></svg></div>
+      <p class="note" id="stilSum"></p>
+      <p class="note uitleg">Telt de actieradius die verdween terwijl de auto niet reed: als je een stand invult die gelijk is aan de vorige (bijvoorbeeld na voorverwarmen), of als je actieradius bij vertrek lager is dan waar je vorige rit eindigde, zonder dat je laadde. Dit verbruik telt niet mee in het rendement van je ritten.</p>
+    </div>
+   </div>
   </section>
  </div>
  <div data-tab="rijstijl" hidden>
@@ -617,6 +669,7 @@ function fig(id,fn){const svg=$(id+' svg');const d=()=>{const W=svg.clientWidth,
 function redrawFigs(){for(const f of figs)f()}
 function stilPerMonth(){const m={};for(const e of withDiffs()){if(!e.stil)continue;const k=e.datum.slice(0,7),q=m[k]=m[k]||{voorverwarmen:0,stilstand:0,vertrek:0,n:{voorverwarmen:0,stilstand:0,vertrek:0}};q[e.stil.soort]+=e.stil.drop;q.n[e.stil.soort]++}return m}
 fig('#g7',(W,H)=>{
+  {const q=stilPerMonth()[today().slice(0,7)];kpi('g7',q?`${fmt(q.voorverwarmen+q.stilstand+q.vertrek)} km<small>deze maand</small>`:'')}
   const m=stilPerMonth(),keys=Object.keys(m).sort().slice(W<520?-6:-12),K=['vertrek','stilstand','voorverwarmen'],C={voorverwarmen:'var(--acc)',stilstand:'var(--mut)',vertrek:'var(--blue)'};
   if(!keys.length)return empty(W,H,'Nog geen verbruik zonder rijden vastgelegd');
   const P={l:46,r:6,t:18,b:26},iw=W-P.l-P.r,ih=H-P.t-P.b,tot=k=>K.reduce((a,x)=>a+m[k][x],0),tk=ticks(Math.max(...keys.map(tot))),bw=iw/keys.length,g=Math.min(14,bw*.28);
@@ -625,6 +678,98 @@ fig('#g7',(W,H)=>{
     for(const so of K){const v=m[k][so];if(!v)continue;const h=ih*v/tk.top;y-=h;out+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${C[so]}"><title>${esc(mlab(k,1)+' · '+STIL[so]+': '+fmt(v)+' km actieradius ('+m[k].n[so]+'×)')}</title></rect>`}
     if(bw>=34)out+=T(x+w/2,y-5,fmt(tot(k))+' km','middle','var(--ink)',600)});
   return out+xLabels(keys,P,bw,H);
+});
+
+/* ---------- grafieken: categorieën en extra grafieken ---------- */
+let gcat=localStorage.getItem('km-gcat')||'km',g3Range=14,g10Mode='cat';
+function setGcat(c){gcat=c;try{localStorage.setItem('km-gcat',c)}catch(e){}document.querySelectorAll('[data-gcat]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.gcat===c)));document.querySelectorAll('[data-gc]').forEach(x=>x.hidden=x.dataset.gc!==c);setTimeout(redrawFigs,0)}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-gcat],[data-g3],[data-g10]');if(!b)return;
+  if(b.dataset.gcat)setGcat(b.dataset.gcat);
+  if(b.dataset.g3!=null){g3Range=+b.dataset.g3;document.querySelectorAll('[data-g3]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));redrawFigs()}
+  if(b.dataset.g10){g10Mode=b.dataset.g10;document.querySelectorAll('[data-g10]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));redrawFigs()}});
+setGcat(gcat);
+const kpi=(id,html,warn)=>{const k=$('#k_'+id);if(k){k.innerHTML=html;k.classList.toggle('warn',!!warn)}};
+const yr=()=>today().slice(0,4),doy=ds=>{const[y,m,d]=ds.split('-').map(Number);return Math.round((new Date(y,m-1,d)-new Date(y,0,1))/864e5)};
+const R12=()=>{const g=new Date();g.setFullYear(g.getFullYear()-1);const gs=g.toISOString().slice(0,10);return ritten(lastS).filter(x=>x.e.datum>=gs)};
+function cumLines(W,H,series,opt){
+  // series: [{pts:[[doy,val]],col,w,dash,fill}] x-as: dagen van het jaar
+  const P={l:46,r:12,t:16,b:26},iw=W-P.l-P.r,ih=H-P.t-P.b,max=Math.max(opt.min||1,...series.flatMap(s=>s.pts.map(q=>q[1])));
+  const tk=ticks(max),X=v=>P.l+iw*v/365,Y=v=>P.t+ih*(1-v/tk.top);
+  let out=grid(W,H,P,tk,v=>fmt(v));
+  for(const s of series){if(s.pts.length<1)continue;const pts=s.pts.map(q=>X(q[0]).toFixed(1)+','+Y(q[1]).toFixed(1)).join(' ');
+    if(s.fill)out+=`<polygon points="${X(s.pts[0][0]).toFixed(1)},${Y(0).toFixed(1)} ${pts} ${X(s.pts[s.pts.length-1][0]).toFixed(1)},${Y(0).toFixed(1)}" fill="${s.col}" opacity=".12"/>`;
+    out+=`<polyline fill="none" stroke="${s.col}" stroke-width="${s.w||2.5}" stroke-linejoin="round" stroke-linecap="round" ${s.dash?'stroke-dasharray="6 5"':''} points="${pts}"/>`}
+  if(opt.hline!=null){const y=Y(opt.hline);out+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--err)" stroke-width="2"/>`+T(W-P.r,y-6,opt.hlab,'end','var(--err)',700)}
+  if(opt.today!=null){const x=X(opt.today);out+=`<line x1="${x}" x2="${x}" y1="${P.t}" y2="${H-P.b}" stroke="var(--line)" stroke-width="1.5"/>`}
+  const M=['jan','apr','jul','okt'];[0,90,181,273].forEach((d,i)=>out+=T(X(d)+2,H-P.b+16,M[i],'start'));
+  for(const s of series)if(s.end&&s.pts.length){const q=s.pts[s.pts.length-1];out+=`<circle cx="${X(q[0]).toFixed(1)}" cy="${Y(q[1]).toFixed(1)}" r="4.5" fill="${s.col}" stroke="var(--card)" stroke-width="2"/>`}
+  return out;
+}
+function cumOf(list,y){const by={};for(const x of list)if(x.e.datum.startsWith(y))by[doy(x.e.datum)]=(by[doy(x.e.datum)]||0)+x.km;let c=0;const pts=[];Object.keys(by).map(Number).sort((a,b)=>a-b).forEach(d=>{c+=by[d];pts.push([d,c])});return{pts,tot:c}}
+function prognose(list,y,tot){const t=doy(today()),first=list.filter(x=>x.e.datum.startsWith(y)).map(x=>doy(x.e.datum)).sort((a,b)=>a-b)[0];if(first==null)return null;const days=Math.max(1,t-first+1);if(days<7)return null;return Math.round(tot+tot/days*(365-t))}
+fig('#g8',(W,H)=>{
+  const R=ritten(lastS),y=yr(),ly=String(+y-1),a=cumOf(R,y),b=cumOf(R,ly),t=doy(today());
+  if(!a.pts.length&&!b.pts.length)return empty(W,H,'Nog geen ritten dit jaar');
+  const pr=prognose(R,y,a.tot);kpi('g8',`${fmt(a.tot)} km<small>${pr?'prognose ±'+fmt(pr)+' km':'dit jaar'}</small>`);
+  const S=[];if(b.pts.length)S.push({pts:[[0,0],...b.pts,[365,b.tot]],col:'var(--mut)',w:2});
+  if(a.pts.length){S.push({pts:[[0,0],...a.pts,[t,a.tot]],col:'var(--blue)',fill:1,end:1});if(pr)S.push({pts:[[t,a.tot],[365,pr]],col:'var(--blue)',dash:1,w:2})}
+  return cumLines(W,H,S,{today:t});
+});
+fig('#g9',(W,H)=>{
+  const R=ritten(lastS).filter(x=>x.e.sd),y=yr(),a=cumOf(R,y),t=doy(today()),pr=a.tot?prognose(R,y,a.tot):null;
+  const over=a.tot>500;kpi('g9',`${fmt(a.tot)} km<small>${over?fmt(a.tot-500)+' km boven 500':'nog '+fmt(500-a.tot)+' km tot 500'}${pr&&!over?' · prognose ±'+fmt(pr):''}</small>`,over||(pr&&pr>500));
+  const S=[{pts:[[0,0],...a.pts,[t,a.tot]],col:'var(--acc)',fill:1,end:1}];if(pr)S.push({pts:[[t,a.tot],[365,pr]],col:'var(--acc)',dash:1,w:2});
+  return cumLines(W,H,S,{min:600,hline:500,hlab:'500 km',today:t});
+});
+function hbars(W,H,items,unit,id){
+  if(!items.length)return null;if(id){const f=$(id),want=items.length*38+8;if(f&&Math.abs(H-want)>2){f.style.height=want+'px';return ''}}const P={l:Math.min(150,Math.max(70,W*.34)),r:58,t:4,b:4},n=items.length,rowH=(H-P.t-P.b)/n,bh=Math.min(22,rowH*.62),max=Math.max(...items.map(x=>x.v)),iw=W-P.l-P.r;
+  let out='';items.forEach((x,i)=>{const y=P.t+rowH*i+(rowH-bh)/2,w=Math.max(2,iw*x.v/max);
+    let lab=x.label;while(lab.length>3&&lab.length*7>P.l-10)lab=lab.slice(0,-2)+'…';
+    out+=T(P.l-8,y+bh/2+4,lab,'end','var(--ink)',600);
+    out+=`<rect x="${P.l}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${bh.toFixed(1)}" rx="${Math.min(6,bh/2)}" fill="${x.col||'var(--blue)'}"><title>${esc(x.label+': '+fmt(x.v)+' '+unit+(x.n?' ('+x.n+' ritten)':''))}</title></rect>`;
+    out+=T(P.l+w+6,y+bh/2+4,fmt(x.v)+' '+unit,'start','var(--mut)',600)});
+  return out;
+}
+const CATC={Klant:'var(--blue)',Leverancier:'var(--cold)',Werk:'var(--acc)',Thuis:'var(--mut)',Overig:'var(--c3,#8a8a8a)'};
+fig('#g10',(W,H)=>{
+  const R=R12(),g={};
+  for(const x of R){const pl=x.e.loc&&x.e.loc.plekId&&plekBy(x.e.loc.plekId),cat=pl&&pl.categorie||'Overig';
+    if(g10Mode==='klant'&&cat!=='Klant')continue;const k=g10Mode==='cat'?cat:(x.naar||'onbekend');const q=g[k]=g[k]||{v:0,n:0,cat};q.v+=x.km;q.n++}
+  const items=Object.entries(g).map(([k,q])=>({label:k,v:q.v,n:q.n,col:CATC[q.cat]||'var(--blue)'})).sort((a,b)=>b.v-a.v).slice(0,8);
+  const tot=R.reduce((a,x)=>a+x.km,0),kl=R.filter(x=>{const pl=x.e.loc&&x.e.loc.plekId&&plekBy(x.e.loc.plekId);return pl&&pl.categorie==='Klant'}).reduce((a,x)=>a+x.km,0);
+  kpi('g10',tot?`${Math.round(kl/tot*100)}%<small>naar klanten</small>`:'');
+  return hbars(W,H,items,'km','#g10')??empty(W,H,g10Mode==='klant'?'Nog geen ritten naar klanten':'Nog geen ritten');
+});
+fig('#g11',(W,H)=>{
+  const R=R12().filter(x=>x.e.project),g={};for(const x of R){const k=x.e.project.toUpperCase(),q=g[k]=g[k]||{v:0,n:0,naar:{}};q.v+=x.km;q.n++;q.naar[x.naar]=(q.naar[x.naar]||0)+1}
+  const items=Object.entries(g).map(([k,q])=>{const n=Object.entries(q.naar).sort((a,b)=>b[1]-a[1])[0];return{label:k+(n&&n[0]&&W>420?' · '+n[0]:''),v:q.v,n:q.n}}).sort((a,b)=>b.v-a.v).slice(0,8);
+  kpi('g11',items.length?`${Object.keys(g).length}<small>projecten · ${fmt(R.reduce((a,x)=>a+x.km,0))} km</small>`:'');
+  return hbars(W,H,items,'km','#g11')??empty(W,H,'Nog geen ritten met een projectnummer');
+});
+fig('#g12',(W,H)=>{
+  const D=['ma','di','wo','do','vr','za','zo'],B=[[0,6,'nacht'],[6,9,'6–9'],[9,12,'9–12'],[12,15,'12–15'],[15,18,'15–18'],[18,21,'18–21'],[21,24,'21–24']];
+  const R=R12(),m=D.map(()=>B.map(()=>0)),dt=D.map(()=>0);
+  for(const x of R){const[y,mo,d]=x.e.datum.split('-').map(Number),wd=(new Date(y,mo-1,d).getDay()+6)%7,h=+((x.e.tijd||'12').slice(0,2)),bi=B.findIndex(b=>h>=b[0]&&h<b[1]);m[wd][bi]+=x.km;dt[wd]+=x.km}
+  if(!R.length)return empty(W,H,'Nog geen ritten');
+  const max=Math.max(...m.flat()),P={l:30,r:4,t:20,b:4},cw=(W-P.l-P.r)/B.length,ch=(H-P.t-P.b)/D.length,g=3;
+  let out=B.map((b,j)=>T(P.l+cw*(j+.5),P.t-7,b[2],'middle','var(--mut)')).join('');
+  D.forEach((dn,i)=>{out+=T(P.l-6,P.t+ch*(i+.5)+4,dn,'end','var(--ink)',600);B.forEach((b,j)=>{const v=m[i][j],a=v?0.12+0.88*Math.sqrt(v/max):0;
+    out+=`<rect x="${(P.l+cw*j+g/2).toFixed(1)}" y="${(P.t+ch*i+g/2).toFixed(1)}" width="${(cw-g).toFixed(1)}" height="${(ch-g).toFixed(1)}" rx="5" fill="${v?'var(--blue)':'var(--line)'}" fill-opacity="${v?a.toFixed(2):.35}"><title>${esc(dn+' '+b[2]+': '+fmt(v)+' km')}</title></rect>`;
+    if(v&&cw>=34)out+=T(P.l+cw*(j+.5),P.t+ch*(i+.5)+4,fmt(v),'middle',a>.55?'#fff':'var(--ink)',600)})});
+  const bd=dt.indexOf(Math.max(...dt));kpi('g12',`${['maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag','zondag'][bd]}<small>drukste dag</small>`);
+  return out;
+});
+fig('#g13',(W,H)=>{
+  const s=lastS.filter(e=>!e.geschat),ev=[];for(let i=1;i<s.length;i++){const e=s[i],p=s[i-1];if((e.laden||e.ladenVoor)&&num(p.radius)!=null)ev.push({v:num(p.radius),e})}
+  if(!ev.length)return empty(W,H,'Nog geen laadmomenten');
+  const B=[[0,25],[25,50],[50,75],[75,100],[100,150],[150,1e9]],lab=['< 25','25–50','50–75','75–100','100–150','150+'],c=B.map(b=>ev.filter(x=>x.v>=b[0]&&x.v<b[1]).length),mx=Math.max(...c),mi=c.indexOf(mx);
+  const first=tms(ev[0].e),weeks=Math.max(1,(Date.now()-first)/6048e5);
+  kpi('g13',`${(ev.length/weeks).toLocaleString('nl-NL',{maximumFractionDigits:1})}×<small>per week · meestal bij ${lab[mi]} km</small>`);
+  const P={l:34,r:6,t:18,b:26},iw=W-P.l-P.r,ih=H-P.t-P.b,tk=ticks(mx,Math.min(4,mx)),bw=iw/B.length,g=Math.min(16,bw*.25);
+  let out=grid(W,H,P,tk,v=>fmt(v));
+  c.forEach((v,i)=>{const h=ih*v/tk.top,x=P.l+bw*i+g/2,y=P.t+ih-h;if(v)out+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw-g).toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${i<1?'var(--err)':i===mi?'var(--acc)':'var(--blue)'}"><title>${esc(lab[i]+' km: '+v+'×')}</title></rect>`+T(x+(bw-g)/2,y-5,String(v),'middle','var(--ink)',600);
+    out+=T(P.l+bw*(i+.5),H-P.b+16,lab[i],'middle')});
+  return out;
 });
 function renderStilSum(){const el=$('#stilSum');if(!el)return;const W=withDiffs(),st=W.filter(e=>e.stil);if(!st.length){el.textContent='';return}
   const mk=today().slice(0,7),mm=W.filter(e=>e.datum.startsWith(mk)),sd=mm.reduce((a,e)=>a+(e.stil?e.stil.drop:0),0),rd=mm.reduce((a,e)=>a+(e.seg&&e.seg.drop?e.seg.drop:0),0);
@@ -635,6 +780,7 @@ function renderStilSum(){const el=$('#stilSum');if(!el)return;const W=withDiffs(
   el.textContent=p.join(' ')}
 fig('#g1',(W,H)=>{
   const m=perMonth(lastS),keys=Object.keys(m).sort().slice(W<520?-6:-12);
+  {const k=today().slice(0,7),q=m[k];kpi('g1',`${fmt(q?SO.reduce((a,so)=>a+(q[so]||0),0):0)} km<small>deze maand</small>`)}
   if(!keys.length)return empty(W,H,'Nog geen gereden kilometers');
   const P={l:46,r:6,t:18,b:26},iw=W-P.l-P.r,ih=H-P.t-P.b,tot=k=>SO.reduce((a,so)=>a+(m[k][so]||0),0);const one=true;
   const tk=ticks(Math.max(...keys.map(tot))),bw=iw/keys.length,g=Math.min(14,bw*.28);
@@ -646,6 +792,7 @@ fig('#g1',(W,H)=>{
 });
 fig('#g2',(W,H)=>{
   const m=perMonth(lastS),keys=Object.keys(m).sort().filter(k=>m[k].drop>0).slice(W<520?-6:-12);
+  {const L=keys.slice(-3),km=L.reduce((a,k)=>a+m[k].km,0),dr=L.reduce((a,k)=>a+m[k].drop,0);kpi('g2',dr?`${Math.round(km/dr*100)}%<small>gemiddeld, laatste ${L.length} mnd</small>`:'')}
   if(!keys.length)return empty(W,H,'Nog geen ritten met actieradius');
   const P={l:46,r:6,t:18,b:keys.some(k=>m[k].tk)?40:26},iw=W-P.l-P.r,ih=H-P.t-P.b,val=k=>m[k].km/m[k].drop*100;
   const tk=ticks(Math.max(120,...keys.map(val))),bw=iw/keys.length,g=Math.min(14,bw*.28);
@@ -658,13 +805,16 @@ fig('#g2',(W,H)=>{
   return out+xLabels(keys,P,bw,H);
 });
 fig('#g3',(W,H)=>{
-  const pts=lastS.filter(e=>num(e.radius)!=null).map(e=>{const[y,mo,d]=e.datum.split('-').map(Number),[hh,mm]=(e.tijd||'12:00').split(':').map(Number);return{x:new Date(y,mo-1,d,hh||0,mm||0).getTime(),y:e.radius,l:e.laden,e}}).sort((a,b)=>a.x-b.x);
-  if(pts.length<2)return empty(W,H,'Minstens twee ritten met actieradius nodig');
+  const lim=g3Range?Date.now()-g3Range*864e5:0;
+  const pts=lastS.filter(e=>num(e.radius)!=null&&(!lim||tms(e)>=lim)).map(e=>{const[y,mo,d]=e.datum.split('-').map(Number),[hh,mm]=(e.tijd||'12:00').split(':').map(Number);return{x:new Date(y,mo-1,d,hh||0,mm||0).getTime(),y:e.radius,l:e.laden,e}}).sort((a,b)=>a.x-b.x);
+  for(let i=pts.length-1;i>0;i--){const e=pts[i].e,sr=num(e.startRadius);if(sr!=null&&sr!==num(pts[i-1].e.radius)){const x=Math.min(pts[i].x-60000,pts[i-1].x+18e5);pts.splice(i,0,{x,y:sr,l:sr>num(pts[i-1].e.radius),e:{...e,radius:sr,stil:null,_start:1}})}}
+  {const ls=lastS.filter(e=>num(e.radius)!=null).pop();const k=$('#k_g3');if(k)k.innerHTML=ls?`${fmt(ls.radius)} km<small>actieradius nu</small>`:''}
+  if(pts.length<2)return empty(W,H,g3Range?'Te weinig ritten in deze periode':'Minstens twee ritten met actieradius nodig');
   const P={l:46,r:10,t:14,b:26},iw=W-P.l-P.r,ih=H-P.t-P.b,x0=pts[0].x,x1=Math.max(pts[pts.length-1].x,x0+864e5);
   const tk=ticks(Math.max(...pts.map(p=>p.y))),X=v=>P.l+iw*(v-x0)/(x1-x0),Y=v=>P.t+ih*(1-v/tk.top);
   let out=grid(W,H,P,tk,v=>fmt(v));
   out+=`<polyline fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map(p=>X(p.x).toFixed(1)+','+Y(p.y).toFixed(1)).join(' ')}"/>`;
-  out+=pts.map(p=>`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${p.l?5:3}" fill="${p.l?'var(--acc)':'var(--blue)'}" stroke="var(--bg)" stroke-width="1.5"><title>${esc(fdate(p.e.datum)+' '+(p.e.tijd||'')+': '+fmt(p.y)+' km actieradius'+(p.l?' (na laden)':''))}</title></circle>`).join('');
+  out+=pts.map(p=>`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${p.l?5:p.e.stil?4:3}" fill="${p.l?'var(--acc)':p.e.stil?'var(--mut)':'var(--blue)'}" stroke="var(--bg)" stroke-width="1.5"><title>${esc(fdate(p.e.datum)+' '+(p.e.tijd||'')+': '+fmt(p.y)+' km actieradius'+(p.l?' (na laden)':''))}</title></circle>`).join('');
   const n=W<520?3:5;for(let i=0;i<n;i++){const v=x0+(x1-x0)*i/(n-1),d=new Date(v);out+=T(X(v),H-P.b+16,d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'}).replace('.',''),i===0?'start':i===n-1?'end':'middle')}
   return out;
 });
@@ -684,14 +834,16 @@ fig('#g5',(W,H)=>{
   const tk=ticks(Math.max(120,...p.map(q=>q.y))),X=v=>P.l+iw*(v-x0)/(x1-x0),Y=v=>P.t+ih*(1-v/tk.top),wm=Math.max(...p.map(q=>q.w));
   let out=grid(W,H,P,tk,v=>v+'%');
   const y100=Y(100);out+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y100}" y2="${y100}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4" opacity=".6"/>`;
-  out+=p.map(q=>`<circle cx="${X(q.x).toFixed(1)}" cy="${Y(q.y).toFixed(1)}" r="${(3+5*Math.sqrt(q.w/wm)).toFixed(1)}" fill="var(--blue)" fill-opacity=".55" stroke="var(--blue)"><title>${esc(fdate(q.e.datum)+': '+fmtT(q.x)+'C, '+Math.round(q.y)+'% ('+fmt(q.w)+' km)')}</title></circle>`).join('');
-  if(fit)out+=`<line x1="${X(x0)}" x2="${X(x1)}" y1="${Y(Math.max(0,fit.at(x0)))}" y2="${Y(Math.max(0,fit.at(x1)))}" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/>`;
+  out+=p.map(q=>`<circle cx="${X(q.x).toFixed(1)}" cy="${Y(q.y).toFixed(1)}" r="${(3+5*Math.sqrt(q.w/wm)).toFixed(1)}" fill="${q.x<10?'var(--cold)':'var(--acc)'}" fill-opacity=".5" stroke="${q.x<10?'var(--cold)':'var(--acc)'}"><title>${esc(fdate(q.e.datum)+': '+fmtT(q.x)+'C, '+Math.round(q.y)+'% ('+fmt(q.w)+' km)')}</title></circle>`).join('');
+  if(fit)out+=`<line x1="${X(x0)}" x2="${X(x1)}" y1="${Y(Math.max(0,fit.at(x0)))}" y2="${Y(Math.max(0,fit.at(x1)))}" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round" opacity=".75"/>`;
+  {const k=$('#k_g5');if(k)k.innerHTML=fit&&fit.k>0.2?`−${(Math.round(fit.k*10)/10).toLocaleString('nl-NL')}%<small>per graad kouder</small>`:''}
   const step=(x1-x0)>30?10:5;for(let v=x0;v<=x1;v+=step)out+=T(X(v),H-P.b+16,v+'°C',v===x0?'start':v+step>x1?'end':'middle');
   return out;
 });
 function fullPoints(s){return s.filter(e=>e.laden&&num(e.radius)!=null&&(num(e.accu)==null||e.accu>=80)).map(e=>({e,v:num(e.accu)?e.radius*100/e.accu:e.radius}))}
 const tms=e=>{const[y,mo,d]=e.datum.split('-').map(Number),[hh,mm]=(e.tijd||'12:00').split(':').map(Number);return new Date(y,mo-1,d,hh||0,mm||0).getTime()};
 fig('#g4',(W,H)=>{
+  {const es=estimate(lastS);kpi('g4',es.full?`±${fmt(es.full)} km<small>volle accu, jouw rijstijl</small>`:maxr?`${fmt(maxr)} km<small>huidig maximum</small>`:'')}
   const fp=fullPoints(lastS).map(p=>({x:tms(p.e),y:p.v,e:p.e})),m=perMonth(lastS);
   const mp=Object.keys(m).sort().filter(k=>m[k].pct>=20||(maxr&&m[k].drop>=20)).map(k=>{const[y,mo]=k.split('-').map(Number);return{x:new Date(y,mo-1,15).getTime(),y:m[k].pct>=20?m[k].km2/m[k].pct*100:maxr*m[k].km/m[k].drop,k}});
   const rp=maxr?lastS.filter(e=>e.seg&&e.seg.drop>0&&e.seg.km>=15).map(e=>({x:tms(e),y:Math.min(maxr*e.seg.km/e.seg.drop,maxr*1.6),e,t:e.seg.temp})):[];
@@ -1449,7 +1601,7 @@ function showTab(){
   document.querySelectorAll('.tabs a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+t?'page':'false'));
   const nav=$('.tabs');if(nav&&window.scrollY>nav.offsetTop)window.scrollTo(0,nav.offsetTop);
   redrawFigs();
-  if(al)setTimeout(()=>{const x=$('#'+al[1]);if(x)x.scrollIntoView({block:'start'})},30);
+  if(al)setTimeout(()=>{const x=$('#'+al[1]);if(x){const gc=x.closest('[data-gc]');if(gc)setGcat(gc.dataset.gc);x.scrollIntoView({block:'start'})}},30);
 }
 addEventListener('hashchange',showTab);
 $('#xlTgl').addEventListener('click',()=>{const b=$('#xlTgl'),o=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',o);$('#xlBox').hidden=!o});
