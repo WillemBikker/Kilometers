@@ -1614,7 +1614,7 @@ function renderEff(s){
   const t=effTotals(s);
   $('#eff').innerHTML=[
     [t.eff==null?'–':Math.round(t.eff*100)+'%','rendement actieradius',1],
-    t.kwh!=null?[t.kwh.toLocaleString('nl-NL',{maximumFractionDigits:1}),'kWh per 100 km',0]:[t.km?fmt(t.drop/t.km*100):'–','km actieradius per 100 km',0],
+    t.kwh!=null?[t.kwh.toLocaleString('nl-NL',{maximumFractionDigits:1}),'kWh per 100 km',0]:cap&&maxr&&t.drop&&t.km?[(t.drop/maxr*cap/t.km*100).toLocaleString('nl-NL',{maximumFractionDigits:1}),'kWh per 100 km (geschat)',0]:[maxr&&t.eff?'±'+fmt(maxr*t.eff)+' km':'–','werkelijk bereik op volle accu',0],
     [fmt(t.km||t.km2),'km gemeten',0],
     [fmt(t.nl),t.lr?`laadmomenten (+${fmt(t.lr)} km)`:'laadmomenten',0]
   ].map(([v,l,h])=>`<div><b class="${h?'hl':''}">${esc(v)}</b><small>${esc(l)}</small></div>`).join('');
