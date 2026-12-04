@@ -300,7 +300,8 @@ a.btn{text-decoration:none}
       <div class="fig" id="g11" style=height:240px><svg role="img" aria-label="Kilometers per projectnummer"></svg></div>
     </div>
     <div class="gcard" id="c_g12">
-      <div class="gh"><div><h3>Wanneer rijd je</h3><p class="gsub">Kilometers per dag en aankomsttijd, laatste 12 maanden</p></div><div class="kpi" id="k_g12"></div></div>
+      <div class="gh"><div><h3>Wanneer rijd je</h3><p class="gsub">Per weekdag en tijdstip van aankomst, laatste 12 maanden</p></div><div class="kpi" id="k_g12"></div></div>
+      <div class="lg"><span><i style="background:var(--blue)"></i>Ochtend</span><span><i style="background:var(--acc)"></i>Middag</span><span><i style="background:var(--cold)"></i>Avond</span></div>
       <div class="fig" id="g12" style=height:250px><svg role="img" aria-label="Kilometers per weekdag en tijdstip"></svg></div>
     </div>
    </div>
@@ -756,16 +757,20 @@ fig('#g11',(W,H)=>{
   return hbars(W,H,items,'km','#g11')??empty(W,H,'Nog geen ritten met een projectnummer');
 });
 fig('#g12',(W,H)=>{
-  const D=['ma','di','wo','do','vr','za','zo'],B=[[0,6,'nacht'],[6,9,'6–9'],[9,12,'9–12'],[12,15,'12–15'],[15,18,'15–18'],[18,21,'18–21'],[21,24,'21–24']];
-  const R=R12(),m=D.map(()=>B.map(()=>0)),dt=D.map(()=>0);
-  for(const x of R){const[y,mo,d]=x.e.datum.split('-').map(Number),wd=(new Date(y,mo-1,d).getDay()+6)%7,h=+((x.e.tijd||'12').slice(0,2)),bi=B.findIndex(b=>h>=b[0]&&h<b[1]);m[wd][bi]+=x.km;dt[wd]+=x.km}
-  if(!R.length)return empty(W,H,'Nog geen ritten');
-  const max=Math.max(...m.flat()),P={l:30,r:4,t:20,b:4},cw=(W-P.l-P.r)/B.length,ch=(H-P.t-P.b)/D.length,g=3;
-  let out=B.map((b,j)=>T(P.l+cw*(j+.5),P.t-7,b[2],'middle','var(--mut)')).join('');
-  D.forEach((dn,i)=>{out+=T(P.l-6,P.t+ch*(i+.5)+4,dn,'end','var(--ink)',600);B.forEach((b,j)=>{const v=m[i][j],a=v?0.12+0.88*Math.sqrt(v/max):0;
-    out+=`<rect x="${(P.l+cw*j+g/2).toFixed(1)}" y="${(P.t+ch*i+g/2).toFixed(1)}" width="${(cw-g).toFixed(1)}" height="${(ch-g).toFixed(1)}" rx="5" fill="${v?'var(--blue)':'var(--line)'}" fill-opacity="${v?a.toFixed(2):.35}"><title>${esc(dn+' '+b[2]+': '+fmt(v)+' km')}</title></rect>`;
-    if(v&&cw>=34)out+=T(P.l+cw*(j+.5),P.t+ch*(i+.5)+4,fmt(v),'middle',a>.55?'#fff':'var(--ink)',600)})});
-  const bd=dt.indexOf(Math.max(...dt));kpi('g12',`${['maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag','zondag'][bd]}<small>drukste dag</small>`);
+  const D=['ma','di','wo','do','vr','za','zo'],DL=['maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag','zondag'],B=[['och','Ochtend (tot 12:00)',0,12,'var(--blue)'],['mid','Middag (12–17)',12,17,'var(--acc)'],['av','Avond (na 17:00)',17,24,'var(--cold)']];
+  const R=R12();if(!R.length)return empty(W,H,'Nog geen ritten');
+  const m=D.map(()=>({och:0,mid:0,av:0})),dagen=D.map(()=>new Set());
+  for(const x of R){const[y,mo,d]=x.e.datum.split('-').map(Number),wd=(new Date(y,mo-1,d).getDay()+6)%7,h=+((x.e.tijd||'12').slice(0,2)),b=B.find(q=>h>=q[2]&&h<q[3]);m[wd][b[0]]+=x.km;dagen[wd].add(x.e.datum)}
+  // gemiddeld per rijdag maakt dagen eerlijk vergelijkbaar
+  const tot=i=>B.reduce((a,b)=>a+m[i][b[0]],0),avg=i=>dagen[i].size?tot(i)/dagen[i].size:0;
+  const P={l:44,r:6,t:20,b:26},iw=W-P.l-P.r,ih=H-P.t-P.b,tk=ticks(Math.max(...D.map((_,i)=>tot(i)))),bw=iw/7,g=Math.min(18,bw*.3);
+  let out=grid(W,H,P,tk,v=>fmt(v));
+  D.forEach((dn,i)=>{let y=P.t+ih;const x=P.l+bw*i+g/2,w=bw-g;
+    for(const b of B){const v=m[i][b[0]];if(!v)continue;const h=ih*v/tk.top;y-=h;out+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${b[4]}"><title>${esc(DL[i]+' · '+b[1]+': '+fmt(v)+' km')}</title></rect>`}
+    if(tot(i)&&bw>=30)out+=T(x+w/2,y-5,fmt(tot(i)),'middle','var(--ink)',600);
+    out+=T(P.l+bw*(i+.5),H-P.b+16,dn,'middle',i>4?'var(--mut)':'var(--ink)',600)});
+  const bd=D.map((_,i)=>tot(i)).reduce((a,v,i,arr)=>v>arr[a]?i:a,0);
+  kpi('g12',`${DL[bd]}<small>meeste km · gem. ${fmt(Math.round(avg(bd)))} km per rijdag</small>`);
   return out;
 });
 fig('#g13',(W,H)=>{
@@ -1326,15 +1331,22 @@ let infoN=0;
 function initInfo(root){
   (root||document).querySelectorAll('.uitleg:not([data-info])').forEach(el=>{
     el.dataset.info='1';el.hidden=true;if(!el.id)el.id='uitleg'+(++infoN);
-    const b=document.createElement('button');b.type='button';b.className='info';b.textContent='i';b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls',el.id);b.setAttribute('aria-label','Uitleg tonen');
-    b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();const o=el.hidden;el.hidden=!o;b.setAttribute('aria-expanded',String(o));b.setAttribute('aria-label',o?'Uitleg verbergen':'Uitleg tonen')};
     let host=el.dataset.host?document.querySelector(el.dataset.host):null;if(!host&&el.parentElement&&el.parentElement.classList.contains('f'))host=el.parentElement.querySelector(':scope>label');
     if(!host){let x=el.previousElementSibling;while(x&&!/^H[23]$/.test(x.tagName))x=x.previousElementSibling;host=x}
+    if(!host){const c=el.closest('.gcard');host=c&&c.querySelector('h3')}
     if(!host){const sec=el.closest('section,.sug');host=sec&&sec.querySelector('h2,h3')}
-    if(host&&host!==el)host.appendChild(b);else{const line=document.createElement('div');line.className='infoline';line.appendChild(b);const t=document.createElement('span');t.textContent='Uitleg';line.appendChild(t);el.before(line)}
+    if(!host||host===el){let x=el.previousElementSibling;while(x&&x.classList.contains('uitleg'))x=x.previousElementSibling;
+      if(x&&x.classList.contains('infoline'))host=x;else{const line=document.createElement('div');line.className='infoline';const t=document.createElement('span');t.textContent='Uitleg';line.appendChild(t);el.before(line);host=line}}
+    let b=host.querySelector(':scope>.info');
+    if(!b){b=document.createElement('button');b.type='button';b.className='info';b.textContent='i';b.setAttribute('aria-expanded','false');b.setAttribute('aria-label','Uitleg tonen');b._els=[];
+      b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();const o=b.getAttribute('aria-expanded')!=='true';b._els=b._els.filter(x=>x.isConnected);
+        b._els.forEach(x=>x.hidden=!o||(x.classList.contains('dyn')&&!x.textContent.trim()));b.setAttribute('aria-expanded',String(o));b.setAttribute('aria-label',o?'Uitleg verbergen':'Uitleg tonen')};
+      if(host.classList.contains('infoline'))host.prepend(b);else host.appendChild(b)}
+    b._els.push(el);b.setAttribute('aria-controls',b._els.map(x=>x.id).join(' '));
+    if(b.getAttribute('aria-expanded')==='true')el.hidden=false;
   });
 }
-function syncInfo(){document.querySelectorAll('.uitleg.dyn').forEach(el=>{const b=document.querySelector(`.info[aria-controls="${el.id}"]`);if(b)b.hidden=!el.textContent.trim()})}
+function syncInfo(){document.querySelectorAll('button.info').forEach(b=>{if(!b._els)return;b._els=b._els.filter(x=>x.isConnected);b.hidden=!b._els.some(x=>!x.classList.contains('dyn')||x.textContent.trim())})}
 new MutationObserver(()=>{initInfo();syncInfo()}).observe(document.body,{childList:true,subtree:true,characterData:true});
 initInfo();
 
