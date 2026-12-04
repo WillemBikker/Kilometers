@@ -550,6 +550,7 @@ a.btn{text-decoration:none}
     <div class="f hide" id="redenBox"><label for="fReden">Reden van wijziging <span class="opt">(verplicht als je stand, datum, tijd, actieradius, accu of laden wijzigt)</span></label><input id="fReden" autocomplete="off" placeholder="bijv. stand verkeerd gelezen van foto"><p class="note" id="corrHist" style="margin:0"></p></div>
     </div>
     <div id="stilQ"></div>
+    <div id="tusQ"></div>
     <div class="iss" id="iss" aria-live="polite"></div>
     <div class="acts2">
       <button class="btn small danger hide" id="del" type="button">Verwijderen</button>
@@ -1768,6 +1769,21 @@ $('#stilQ').addEventListener('click',ev=>{const b=ev.target.closest('[data-stil]
 function stilOpen(){const pr=[...entries].filter(x=>!x.geschat).sort(cmp).pop();if(!pr)return;
   const d={datum:today(),soort:lastSoort,akkoord:[],tijd:nowTime(),t:Date.now(),stilMode:true,stand:pr.stand,loc:pr.loc?{...pr.loc}:null};
   openSheet(d,null);d.plekStap='klaar';$('#fStand').value=String(pr.stand);d.standAutoVal=null;$('#fLoc').value=pr.loc&&pr.loc.naam||'';renderPlekQ();updIssues();setTimeout(()=>{$('#fRad').focus()},80)}
+function tusSlot(d){
+  if(!d||d.id||d.missing||d.stilMode||!d.stand)return null;
+  const S=[...entries].filter(x=>!x.geschat).sort(cmp),last=S[S.length-1];if(!last||d.stand>=last.stand)return null;
+  for(let i=S.length-2;i>=0;i--){const A=S[i],B=S[i+1];if(A.stand<d.stand&&d.stand<B.stand)return{A,B};if(A.stand<d.stand)break}
+  return null}
+$('#tusQ').addEventListener('click',ev=>{const b=ev.target.closest('[data-tus]');if(!b||!draft)return;
+  if(b.dataset.tus==='nee'){$('#fStand').value='';draft.standAutoVal=null;updIssues();setTimeout(()=>$('#fStand').focus(),30);return}
+  const d=draft,{A,B}=d.tus,stand=d.stand,rad=$('#fRad').value,temp=$('#fTemp').value,loc=d.loc&&d.loc.plekId?d.loc:null,weg=$('#fWeg').value;
+  closeSheet();
+  const mins=t=>t?(+t.slice(0,2))*60+(+t.slice(3,5)):null,a=mins(A.tijd),bb=mins(B.tijd);
+  const tijd=A.datum===B.datum&&a!=null&&bb!=null&&bb>a?addMin(A.tijd,Math.max(1,Math.floor((bb-a)/2))):addMin(A.tijd||'17:00',60);
+  openMissing({A:{e:A},B:{e:B}},loc?{plekId:loc.plekId,dt:A.datum+' '+tijd}:null);
+  const n=draft;if(!n)return;
+  $('#fStand').value=String(stand);n.standAutoVal=null;if(rad){$('#fRad').value=rad;n.radAutoVal=null}if(temp&&!$('#fTemp').value)$('#fTemp').value=temp;if(weg)$('#fWeg').value=weg;
+  updIssues();flash('Rit tussengevoegd tussen '+fmt(A.stand)+' en '+fmt(B.stand)+'. Controleer datum en tijd onder Meer details.')});
 function showField(id){const el=$('#'+id),dt=el&&el.closest('details');if(dt&&!dt.open)dt.open=true}
 function placeSd(d){const l=$('#sdLab');(sdAan||(d&&d.sd)?$('#sdSlot'):$('#sdHome')).appendChild(l)}
 function detSummary(){const d=draft;if(!d)return;const p=[];
@@ -1827,6 +1843,13 @@ function updIssues(){
   $('#iss').innerHTML=is.map(x=>`<div class="is ${x.k}"><div>${esc(x.t)}</div>${x.k==='i'?'':`<div class="acts">
     <button class="btn small" type="button" data-fix="${x.f}">Aanpassen</button>${x.fixed?'':`<button class="btn small" type="button" data-ok="${x.c}">Klopt zo</button>`}</div>`}</div>`).join('');
   is.filter(x=>x.k==='e'&&x.f).forEach(x=>{const el=$('#'+x.f);if(el&&el.closest('#moreBox')&&!['fReden'].includes(x.f))$('#moreBox').open=true});
+  {const sl=tusSlot(draft),box=$('#tusQ');draft.tus=sl;
+    if(sl){is=is.filter(x=>x.c!=='lager'&&x.c!=='hoger');is.unshift({c:'tussen',k:'e',f:'tusQ',fixed:true,t:'Deze stand is lager dan je laatste stand. Kies hierboven of je hem wilt tussenvoegen.'});
+      const A=sl.A,B=sl.B,a=A.loc&&A.loc.naam,b=(B.van&&B.van.naam)||(B.loc&&B.loc.naam);
+      box.innerHTML=`<div class="sug" style="margin:0 0 12px;border-color:var(--acc)"><h3>Stand past tussen twee eerdere standen</h3>
+        <p>${fmt(draft.stand)} km ligt tussen <b>${fmt(A.stand)}</b> (${esc(fdate(A.datum))}${A.tijd?' '+esc(A.tijd):''}${a?', '+esc(a):''}) en <b>${fmt(B.stand)}</b> (${esc(fdate(B.datum))}${B.tijd?' '+esc(B.tijd):''}${b?', '+esc(b):''}). Was dit een rit die je nog niet had ingevoerd?</p>
+        <div class="acts"><button class="btn pri small" type="button" data-tus="ja">Tussenvoegen</button><button class="btn small" type="button" data-tus="nee">Stand aanpassen</button></div></div>`}
+    else box.innerHTML=''}
   const real=is.filter(x=>x.k!=='i');
   $('#save').disabled=real.some(x=>x.fixed);
   const nieuw=!draft.id&&prevByTime(draft);$('#save').textContent=(real.length&&!real.some(x=>x.fixed)?'Toch ':'')+(nieuw?'rit bevestigen':'opslaan');$('#save').textContent=$('#save').textContent.charAt(0).toUpperCase()+$('#save').textContent.slice(1);
