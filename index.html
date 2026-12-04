@@ -1433,7 +1433,7 @@ function alertMsg(t){const c=$('#rCount');if(c)c.textContent=t}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-trip]');if(!b)return;const e=entries.find(x=>x.id===b.dataset.trip);if(e)openSheet({...e,akkoord:[...(e.akkoord||[])]},null)});
 
 /* ---------- thuis na 16:00, gemiste ritten ---------- */
-const thuisPl=()=>(plekken||[]).find(p=>p.id==='thuis'||p.categorie==='Thuis')||null;
+const thuisPl=()=>(plekken||[]).find(p=>p.id==='thuis')||(plekken||[]).find(p=>p.categorie==='Thuis')||null;
 const plLoc=p=>p?{naam:p.naam,plekId:p.id,lat:hasLoc(p)?p.lat:null,lon:hasLoc(p)?p.lon:null,bron:hasLoc(p)?'plek':null,exact:p.bron==='foto'}:null;
 function homeHint(d){if(d.missing)return'';const th=thuisPl(),vl=vanLoc(d),t=d.tijd||nowTime();if(!th||t<'16:00'||(vl&&vl.plekId===th.id))return'';
   return `<div class="acts" style="margin:0 0 10px"><button class="btn pri" type="button" data-pq="kiesplek" data-id="${esc(th.id)}">Naar ${esc(th.naam)}</button></div><p class="note uitleg" style="margin:-4px 0 10px">Het is na 16:00 en je vertrekt niet van ${esc(th.naam)}: waarschijnlijk ga je naar huis.</p>`}
@@ -1599,7 +1599,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ro
   if(store.putMany)await store.putMany(out);else for(const o of out)await store.put(o);
   flash(L.length+' ritten opgesplitst in heen en terug.')});
 function isGat(p,e){if(!p||!e||e.geenGat||e.van)return false;const km=e.stand-p.stand,dg=dnum(e.datum)-dnum(p.datum);return km>=700||(dg>=7&&km>=400)}
-function ritSoort(vl,loc,e){if(e.sd)return'Privé (SLA)';const a=catOf(vl),b=catOf(loc);return(a==='Thuis'&&b==='Werk')||(a==='Werk'&&b==='Thuis')?'Woon-werk':'Zakelijk'}
+const werkPl=()=>(plekken||[]).find(p=>p.id==='werk')||(plekken||[]).find(p=>p.categorie==='Werk')||null;
+function ritSoort(vl,loc,e){if(e.sd)return'Privé (SLA)';const th=thuisPl(),wk=werkPl();if(!th||!wk)return'Zakelijk';const a=vl&&vl.plekId,b=loc&&loc.plekId;return(a===th.id&&b===wk.id)||(a===wk.id&&b===th.id)?'Woon-werk':'Zakelijk'}
 function ritten(s){const r=[];let p=null;for(const e of s){if(e.geschat)continue;if(p&&e.stand>p.stand){const vl=e.van||p.loc;r.push({e,p,vl,km:e.stand-p.stand,van:vl&&vl.naam||'',naar:e.loc&&e.loc.naam||'',vanCat:catOf(vl),naarCat:catOf(e.loc),soort:ritSoort(vl,e.loc,e),best:e.ander?(e.bestuurder||'andere gebruiker'):'',gat:isGat(p,e)})}p=e}return r}
 let tsFor=null,tsMap=null;
 function tripStats(){
