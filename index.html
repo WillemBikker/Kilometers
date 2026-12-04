@@ -302,7 +302,7 @@ a.btn{text-decoration:none}
       <div class="fig" id="g11" style=height:240px><svg role="img" aria-label="Kilometers per projectnummer"></svg></div>
     </div>
     <div class="gcard" id="c_g12">
-      <div class="gh"><div><h3>Wanneer rijd je</h3><p class="gsub">Gereden km per uur van aankomst, laatste 12 maanden</p></div><div class="kpi" id="k_g12"></div></div>
+      <div class="gh"><div><h3>Wanneer rijd je</h3><p class="gsub">Gereden km per uur van aankomst, laatste 12 maanden (alleen ritten met een tijd)</p></div><div class="kpi" id="k_g12"></div></div>
       <div class="lg"><span><i style="background:var(--blue)"></i>Werkdagen</span><span><i style="background:var(--acc)"></i>Weekend</span></div>
       <div class="fig" id="g12" style=height:250px><svg role="img" aria-label="Gereden kilometers per uur van de dag"></svg></div>
     </div>
@@ -764,7 +764,7 @@ fig('#g11',(W,H)=>{
   return hbars(W,H,items,'km','#g11')??empty(W,H,'Nog geen ritten met een projectnummer');
 });
 fig('#g12',(W,H)=>{
-  const R=R12();if(!R.length)return empty(W,H,'Nog geen ritten');
+  const R=R12().filter(x=>/^\d{1,2}:\d{2}/.test(x.e.tijd||''));if(!R.length)return empty(W,H,'Nog geen ritten met een tijd');
   const wd=Array(24).fill(0),we=Array(24).fill(0);
   for(const x of R){const[y,mo,d]=x.e.datum.split('-').map(Number),dw=new Date(y,mo-1,d).getDay(),h=+((x.e.tijd||'12').slice(0,2));(dw===0||dw===6?we:wd)[h]+=x.km}
   const tot=h=>wd[h]+we[h],used=[...Array(24).keys()].filter(h=>tot(h));
