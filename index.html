@@ -471,15 +471,20 @@ a.btn{text-decoration:none}
       <div class="f" style="max-width:520px"><label for="apiKey">Anthropic API-sleutel <span class="opt">optioneel</span></label><input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…"></div>
       <div class="acts"><button class="btn small" type="button" id="apiTest">Sleutel testen</button></div><p class="note" id="apiMsg"></p>
       <p class="note uitleg">Met een eigen sleutel leest de app de kilometerstand, actieradius en temperatuur van een foto. Je betaalt per foto een fractie van een cent aan Anthropic. Maak een sleutel op console.anthropic.com. De sleutel blijft alleen op deze telefoon en staat niet in de back-up.</p>
-      <h3 class="ch">Outlook-agenda</h3>
+      <h3 class="ch">Microsoft 365: Outlook en OneDrive</h3>
       <div class="two" style="max-width:520px">
         <div class="f"><label for="msClient">Application (client) ID</label><input id="msClient" autocomplete="off" placeholder="xxxxxxxx-xxxx-…"></div>
         <div class="f"><label for="msTenant">Directory (tenant) ID</label><input id="msTenant" autocomplete="off" placeholder="xxxxxxxx-xxxx-…"></div>
       </div>
-      <div class="acts"><button class="btn pri small" type="button" id="msGo">Verbinden met Outlook</button><button class="btn small hide" type="button" id="msOff">Ontkoppelen</button></div>
+      <div class="acts"><button class="btn pri small" type="button" id="msGo">Verbinden met Microsoft</button><button class="btn small hide" type="button" id="msOff">Ontkoppelen</button></div>
       <p class="note" id="msMsg"></p>
       <p class="note" style="margin:0">Redirect-URI voor de registratie: <code id="msRedir" style="user-select:all;word-break:break-all"></code></p>
-      <p class="note uitleg">Hiermee leest de app je agenda om bestemmingen en projectnummers voor te stellen, net als in de versie op claude.ai. Vul de twee ID's in van de app-registratie in Microsoft Entra (portal.azure.com → App registrations). De app leest alleen; hij verandert niets in je agenda. De koppeling blijft alleen op deze telefoon.</p>
+      <p class="note uitleg">Hiermee leest de app je agenda om bestemmingen en projectnummers voor te stellen, en kan hij je gegevens via OneDrive gelijk houden tussen je telefoon en pc. Vul de twee ID's in van de app-registratie in Microsoft Entra (portal.azure.com → App registrations). De app leest alleen je agenda en verandert daar niets; in OneDrive schrijft hij alleen zijn eigen bestand. De koppeling blijft alleen op deze telefoon.</p>
+      <label class="chk" style="margin-top:10px"><input type="checkbox" id="odOn"> Gegevens synchroniseren via OneDrive</label>
+      <div class="f" style="max-width:520px"><label for="odMap">Map in je OneDrive</label><input id="odMap" autocomplete="off" placeholder="Kilometerregistratie"></div>
+      <div class="acts"><button class="btn small" type="button" id="odNu">Nu synchroniseren</button></div>
+      <p class="note" id="odMsg"></p>
+      <p class="note uitleg">Je ritten, plekken en instellingen worden bewaard in het bestand kilometerregistratie.json in deze map van je zakelijke OneDrive. Open je de app op een ander apparaat met dezelfde koppeling, dan lopen ze gelijk. Wijzigingen worden na enkele seconden doorgestuurd, en bij het openen van de app opgehaald. Foto's worden niet gesynchroniseerd.</p>
       <h3 class="ch">Weer</h3>
       <label class="chk"><input type="checkbox" id="tempOn" checked> Buitentemperatuur automatisch invullen</label>
       <p class="note uitleg">Haalt bij een nieuwe rit de temperatuur op je locatie op bij Open-Meteo (gratis, zonder account).</p>
@@ -2195,10 +2200,46 @@ function localStore(){
   const K='km-logboek';let raw={};try{raw=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
   xlAuto=raw.xlAuto!==false;xlDone=raw.xlDone||'';$('#xlAutoOn').checked=xlAuto;xlReady.prefs=xlReady.data=true;
   entries=raw.entries||[];maxPerDay=raw.maxPerDay||800;cap=raw.cap||null;if(cap)$('#cap').value=cap;fab=raw.fab===undefined?280:raw.fab;$('#fab').value=fab||'';maxr=raw.maxr===undefined?244:raw.maxr;$('#maxr').value=maxr||'';remd=raw.remd||4;onderhoud=raw.onderhoud||[];banden=raw.banden!==false;bandenDone=raw.bandenDone||'';sdAan=!!raw.sdAan;sdPeriodes=raw.sdPeriodes||[];initPlekken(raw.plekken);auto=raw.auto||{};fillAuto();if(raw.ladenGrens!=null){ladenGrens=raw.ladenGrens;$('#ladg').value=ladenGrens}afstanden=raw.afstanden||[];$('#bandenOn').checked=banden;$('#remd').value=remd;dismiss=raw.dismiss||'';
-  const w=()=>{try{localStorage.setItem(K,JSON.stringify({xlAuto,xlDone,entries,maxPerDay,cap,fab,maxr,remd,dismiss,onderhoud,banden,bandenDone,sdAan,sdPeriodes,plekken,auto,ladenGrens,afstanden}))}catch(e){}};
-  return{put:async r=>{entries=entries.filter(x=>x.id!==r.id).concat(r);w();render()},remove:async id=>{entries=entries.filter(x=>x.id!==id);w();render()},setPrefs:async p=>{xlAuto=p.xlAuto;xlDone=p.xlDone;maxPerDay=p.maxPerDay;cap=p.cap;fab=p.fab;maxr=p.maxr;remd=p.remd;dismiss=p.dismiss;onderhoud=p.onderhoud;banden=p.banden;bandenDone=p.bandenDone;sdAan=p.sdAan;sdPeriodes=p.sdPeriodes;plekken=p.plekken;auto=p.auto||{};ladenGrens=p.ladenGrens;afstanden=p.afstanden||[];w()}};
+  let del=raw.del||{},prefsT=raw.prefsT||0;
+  const w=()=>{try{localStorage.setItem(K,JSON.stringify({del,prefsT,xlAuto,xlDone,entries,maxPerDay,cap,fab,maxr,remd,dismiss,onderhoud,banden,bandenDone,sdAan,sdPeriodes,plekken,auto,ladenGrens,afstanden}))}catch(e){}};
+  return{put:async r=>{if(LOCAL)r={...r,mt:Date.now()};entries=entries.filter(x=>x.id!==r.id).concat(r);w();render();syncSoon()},remove:async id=>{entries=entries.filter(x=>x.id!==id);if(LOCAL)del[id]=Date.now();w();render();syncSoon()},
+    dump:()=>({entries,del,prefsT,prefs:prefsObj()}),
+    load:o=>{entries=o.entries;del=o.del||{};prefsT=o.prefsT||0;applyPrefs(o.prefs||{});w();render()},
+    setPrefs:async p=>{prefsT=Date.now();syncSoon();xlAuto=p.xlAuto;xlDone=p.xlDone;maxPerDay=p.maxPerDay;cap=p.cap;fab=p.fab;maxr=p.maxr;remd=p.remd;dismiss=p.dismiss;onderhoud=p.onderhoud;banden=p.banden;bandenDone=p.bandenDone;sdAan=p.sdAan;sdPeriodes=p.sdPeriodes;plekken=p.plekken;auto=p.auto||{};ladenGrens=p.ladenGrens;afstanden=p.afstanden||[];w()}};
 }
-function bakData(){return{app:'kilometerregistratie',versie:1,gemaakt:new Date().toISOString(),entries,prefs:{xlAuto,xlDone,maxPerDay,cap,fab,maxr,remd,dismiss,onderhoud,banden,bandenDone,sdAan,sdPeriodes,plekken:plekken||[],auto,ladenGrens,afstanden}}}
+function prefsObj(){return{xlAuto,xlDone,maxPerDay,cap,fab,maxr,remd,dismiss,onderhoud,banden,bandenDone,sdAan,sdPeriodes,plekken:plekken||[],auto,ladenGrens,afstanden}}
+function applyPrefs(p){xlAuto=p.xlAuto!==false;xlDone=p.xlDone||'';if(p.maxPerDay)maxPerDay=p.maxPerDay;cap=p.cap||null;if(cap)$('#cap').value=cap;if(p.fab!==undefined){fab=p.fab;$('#fab').value=fab||''}if(p.maxr!==undefined){maxr=p.maxr;$('#maxr').value=maxr||''}if(p.remd)remd=p.remd;dismiss=p.dismiss||'';onderhoud=p.onderhoud||[];banden=p.banden!==false;bandenDone=p.bandenDone||'';sdAan=!!p.sdAan;sdPeriodes=p.sdPeriodes||[];if(Array.isArray(p.plekken))initPlekken(p.plekken);auto=p.auto||{};fillAuto();if(p.ladenGrens!=null){ladenGrens=p.ladenGrens;$('#ladg').value=ladenGrens}afstanden=p.afstanden||[]}
+function bakData(){return{app:'kilometerregistratie',versie:1,gemaakt:new Date().toISOString(),entries,prefs:prefsObj()}}
+/* ---------- synchroniseren via OneDrive (lokaal) ---------- */
+let syncT=null,syncBusy=false,syncAgain=false;
+const odOn=()=>LOCAL&&localStorage.getItem('km-od')==='aan'&&window.KM_ms&&window.KM_ms.status().verbonden;
+const odPath=()=>'/me/drive/root:/'+(localStorage.getItem('km-odmap')||'Kilometerregistratie').replace(/^\/+|\/+$/g,'').split('/').map(encodeURIComponent).join('/')+'/kilometerregistratie.json';
+function syncSoon(){if(!odOn())return;clearTimeout(syncT);syncT=setTimeout(odSync,4000)}
+function odMerge(L,Rm,first){
+  const del={...(Rm.del||{})};for(const[k,v]of Object.entries(L.del||{}))del[k]=Math.max(del[k]||0,v);
+  const m=new Map();for(const e of[...(Rm.entries||[]),...L.entries]){const o=m.get(e.id);if(!o||(e.mt||0)>(o.mt||0))m.set(e.id,e)}
+  const ent=[...m.values()].filter(e=>!(del[e.id]>=(e.mt||0)));
+  const remoteWins=first||(Rm.prefsT||0)>(L.prefsT||0),win=remoteWins?Rm:L,lose=remoteWins?L:Rm,prefs={...(win.prefs||{})};
+  const pm=new Map();for(const p of[...((lose.prefs||{}).plekken||[]),...((win.prefs||{}).plekken||[])])pm.set(p.id,p);prefs.plekken=[...pm.values()];
+  return{entries:ent,del,prefs,prefsT:Math.max(L.prefsT||0,Rm.prefsT||0)}}
+const odKey=o=>JSON.stringify([[...o.entries].sort((a,b)=>a.id<b.id?-1:1),o.del,o.prefs]);
+async function odSync(retry){
+  if(!odOn()||!store||!store.dump)return;if(syncBusy){syncAgain=true;return}syncBusy=true;const msg=t=>{const m=$('#odMsg');if(m)m.textContent=t};
+  try{const g=window.KM_ms.graph,path=odPath();let remote=null,etag=null;
+    const meta=await g(path);if(meta.ok){const j=await meta.json();etag=j.eTag;const dl=await fetch(j['@microsoft.graph.downloadUrl']);remote=await dl.json()}else if(meta.status!==404)throw{code:'od_'+meta.status};
+    const L=store.dump(),first=localStorage.getItem('km-odsynced')!=='1'&&!!remote;
+    const M=remote?odMerge(L,remote,first):{...L};
+    if(odKey(M)!==odKey(L)){store.load(M);entries=M.entries}
+    if(!remote||odKey(M)!==odKey({entries:remote.entries||[],del:remote.del||{},prefs:remote.prefs||{}})){
+      const body=JSON.stringify({app:'kilometerregistratie',versie:1,gewijzigd:new Date().toISOString(),...M});
+      const put=await g(path+':/content',{method:'PUT',headers:{'Content-Type':'application/json',...(etag?{'If-Match':etag}:{'If-None-Match':'*'})},body});
+      if((put.status===412||put.status===409)&&!retry){syncBusy=false;return odSync(true)}
+      if(!put.ok)throw{code:'od_'+put.status}}
+    localStorage.setItem('km-odsynced','1');localStorage.setItem('km-odtijd',new Date().toISOString());
+    msg('Gesynchroniseerd om '+new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})+' ('+M.entries.length+' standen).')}
+  catch(e){msg(e&&e.code==='ms_login'?'Synchroniseren: opnieuw verbinden met Microsoft nodig.':'Synchroniseren lukte niet'+(navigator.onLine?' ('+(e&&(e.code||e.message)||'fout')+')':' (geen internet)')+'. De app probeert het later opnieuw.')}
+  finally{syncBusy=false;if(syncAgain){syncAgain=false;syncSoon()}}}
+if(LOCAL){setTimeout(()=>odSync(),3000);addEventListener('online',()=>setTimeout(odSync,1500));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(odSync,500)})}
 async function bakSave(stil){const data=new TextEncoder().encode(JSON.stringify(bakData())).buffer,fn='Kilometerregistratie_backup_'+today().replace(/-/g,'')+'.json';
   if(!downloads)throw{code:'host_unavailable'};await downloads.save({filename:fn,data});if(LOCAL)localStorage.setItem('km-bak',today());return fn}
 $('#bakSave').addEventListener('click',async()=>{try{const fn=await bakSave();$('#bakMsg').textContent='Back-up opgeslagen: '+fn}catch(e){$('#bakMsg').textContent=e?.code==='declined'?'Opslaan geannuleerd.':'Opslaan lukte niet ('+(e?.code||e?.message||'fout')+').'}});
@@ -2212,8 +2253,13 @@ $('#bakFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev
 if(LOCAL){setTimeout(()=>{if(plekken)geoPlekken()},2500);$('#localSet').classList.remove('hide');$('#apiKey').value=localStorage.getItem('km-key')||'';$('#tempOn').checked=localStorage.getItem('km-temp')!=='uit';
   $('#apiKey').addEventListener('change',()=>{localStorage.setItem('km-key',$('#apiKey').value.trim());window.KM_resetSample&&window.KM_resetSample()});
   $('#tempOn').addEventListener('change',()=>localStorage.setItem('km-temp',$('#tempOn').checked?'aan':'uit'));
+  $('#odOn').checked=localStorage.getItem('km-od')==='aan';$('#odMap').value=localStorage.getItem('km-odmap')||'';
+  {const t=localStorage.getItem('km-odtijd');if(t)$('#odMsg').textContent='Laatst gesynchroniseerd: '+new Date(t).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'.'}
+  $('#odOn').addEventListener('change',()=>{localStorage.setItem('km-od',$('#odOn').checked?'aan':'uit');if($('#odOn').checked){if(!(window.KM_ms&&window.KM_ms.status().verbonden))$('#odMsg').textContent='Verbind eerst met Microsoft (hierboven).';else odSync()}});
+  $('#odMap').addEventListener('change',()=>{localStorage.setItem('km-odmap',$('#odMap').value.trim());localStorage.removeItem('km-odsynced');odSync()});
+  $('#odNu').addEventListener('click',()=>{if(!odOn()){$('#odMsg').textContent=window.KM_ms&&window.KM_ms.status().verbonden?'Zet eerst het vinkje aan.':'Verbind eerst met Microsoft (hierboven).';return}$('#odMsg').textContent='Bezig…';odSync()});
   const ms=window.KM_ms;if(ms){const c=ms.config();$('#msClient').value=c.client;$('#msTenant').value=c.tenant==='organizations'?'':c.tenant;$('#msRedir').textContent=c.redirect;
-    const st=()=>{const k=ms.status();$('#msMsg').textContent=k.fout?'Verbinden lukte niet: '+k.fout:k.verbonden?'Verbonden'+(k.naam?' als '+k.naam:'')+'.':c.client?'Nog niet verbonden.':'';$('#msOff').classList.toggle('hide',!k.verbonden);$('#msGo').textContent=k.verbonden?'Opnieuw verbinden':'Verbinden met Outlook'};st();
+    const st=()=>{const k=ms.status();$('#msMsg').textContent=k.fout?'Verbinden lukte niet: '+k.fout:k.verbonden?'Verbonden'+(k.naam?' als '+k.naam:'')+'.':c.client?'Nog niet verbonden.':'';$('#msOff').classList.toggle('hide',!k.verbonden);$('#msGo').textContent=k.verbonden?'Opnieuw verbinden':'Verbinden met Microsoft'};st();
     (ms.klaar||Promise.resolve()).then(()=>{st();if(sessionStorage.getItem('km-ms-terug')){sessionStorage.removeItem('km-ms-terug');location.hash='instellingen';setTimeout(()=>$('#msGo').scrollIntoView({block:'center'}),300)}});
     $('#msGo').addEventListener('click',()=>{const cl=$('#msClient').value.trim(),tn=$('#msTenant').value.trim();if(!/^[0-9a-f-]{36}$/i.test(cl)){$('#msMsg').textContent='Vul een geldig client ID in (36 tekens).';return}ms.login(cl,tn||'organizations')});
     $('#msOff').addEventListener('click',()=>{ms.logout();st()})}

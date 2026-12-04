@@ -118,7 +118,7 @@
   function authBase(t){ return 'https://login.microsoftonline.com/' + encodeURIComponent(t || 'organizations') + '/oauth2/v2.0/'; }
   function rnd(n){ var a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); }
   function b64url(buf){ var s = ''; var a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-  var SCOPE = 'openid profile offline_access User.Read Calendars.Read';
+  var SCOPE = 'openid profile offline_access User.Read Calendars.Read Files.ReadWrite';
   async function tokenCall(params){
     var c = MS.get('client'), t = MS.get('tenant');
     params.client_id = c; params.scope = SCOPE;
@@ -159,6 +159,12 @@
       location.href = authBase(tenant) + 'authorize?' + new URLSearchParams({ client_id: client, response_type: 'code', redirect_uri: redirectUri(), response_mode: 'query', scope: SCOPE, state: st, code_challenge: ch, code_challenge_method: 'S256', prompt: 'select_account' });
     },
     klaar: klaar,
+    graph: async function(path, opts){
+      var at = await token(); opts = opts || {}; opts.headers = Object.assign({ Authorization: 'Bearer ' + at }, opts.headers || {});
+      var res = await fetch(path.indexOf('https://') === 0 ? path : 'https://graph.microsoft.com/v1.0' + path, opts);
+      if (res.status === 401) { MS.set('at', null); throw { code: 'ms_login' }; }
+      return res;
+    },
     logout: function(){ ['at', 'exp', 'rt', 'naam'].forEach(function(k){ MS.set(k, null); }); }
   };
   var mcp = {
