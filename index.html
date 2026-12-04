@@ -296,6 +296,11 @@ a.btn{text-decoration:none}
     <div class="fig" id="g4"><svg role="img" aria-label="Actieradius bij volle accu vergeleken met de fabriekswaarde"></svg></div>
     <p class="note uitleg dyn" id="batNote"></p>
     <p class="note uitleg">De app stelt voor je huidige maximum bij te werken als drie volle ladingen achter elkaar duidelijk afwijken. Ladingen onder 10°C tellen daarvoor niet mee, zodat een koude periode niet als slechtere accu telt.</p>
+    <h3 class="ch">Verbruik zonder rijden</h3>
+    <div class="lg"><span><i style="background:var(--acc)"></i>Voorverwarmen / standkachel</span><span><i style="background:var(--mut)"></i>Stilgestaan</span><span><i style="background:var(--blue)"></i>Verschil bij vertrek</span></div>
+    <div class="fig" id="g7" style="height:200px"><svg role="img" aria-label="Actieradius verloren zonder te rijden, per maand"></svg></div>
+    <p class="note" id="stilSum"></p>
+    <p class="note uitleg">Telt de actieradius die verdween terwijl de auto niet reed: als je een stand invult die gelijk is aan de vorige (bijvoorbeeld na voorverwarmen), of als je actieradius bij vertrek lager is dan waar je vorige rit eindigde, zonder dat je laadde. Dit verbruik telt niet mee in het rendement van je ritten.</p>
   </section>
  </div>
  <div data-tab="rijstijl" hidden>
@@ -486,6 +491,7 @@ a.btn{text-decoration:none}
     </details>
     <div class="f hide" id="redenBox"><label for="fReden">Reden van wijziging <span class="opt">(verplicht als je stand, datum, tijd, actieradius, accu of laden wijzigt)</span></label><input id="fReden" autocomplete="off" placeholder="bijv. stand verkeerd gelezen van foto"><p class="note" id="corrHist" style="margin:0"></p></div>
     </div>
+    <div id="stilQ"></div>
     <div class="iss" id="iss" aria-live="polite"></div>
     <div class="acts2">
       <button class="btn small danger hide" id="del" type="button">Verwijderen</button>
@@ -528,7 +534,9 @@ function checks(e,list){
     if(before&&e.stand<before.stand) out.push({c:'lager',k:'e',f:'fStand',t:`Lager dan de vorige stand (${fmt(before.stand)} km op ${fdate(before.datum)}). Een teller loopt niet terug; waarschijnlijk is een cijfer verkeerd gelezen of getikt.`});
     else if(prev){
       const d=e.stand-prev.stand,dg=Math.max(1,dnum(e.datum)-dnum(prev.datum));
-      if(d===0&&!e.laden&&!prev.geschat) out.push({c:'nul',k:'w',f:'fStand',t:`Precies dezelfde stand als op ${fdate(prev.datum)}: er is 0 km gereden.`});
+      if(d===0&&!e.laden&&!prev.geschat){const rr=num(e.radius),pr0=num(prev.radius);
+        if(rr!=null&&pr0!=null&&rr<pr0){if(!e.stil)out.push({c:'stilvraag',k:'e',f:'stilQ',fixed:true,t:'Beantwoord hierboven wat er gebeurde terwijl de auto stilstond.'})}
+        else if(!(rr!=null&&pr0!=null&&rr>pr0))out.push({c:'nul',k:'w',f:'fStand',t:`Dezelfde stand${rr!=null&&rr===pr0?' en actieradius':''} als je vorige invoer (${fdate(prev.datum)}${prev.tijd?' '+prev.tijd:''}). Is dit dubbel? Annuleer dan.`})}
       else if(d>maxPerDay*dg) out.push({c:'sprong',k:'w',f:'fStand',t:`Sprong van ${fmt(d)} km in ${dg} dag${dg>1?'en':''} sinds ${fdate(prev.datum)}. Dat is meer dan ${fmt(maxPerDay)} km per dag; controleer of de stand klopt.`});
       const pl=prevOf(e,oR);
       const plv=pl&&(e.van||pl.loc);
@@ -579,13 +587,16 @@ function checks(e,list){
 function withDiffs(){
   const s=[...entries].sort(cmp);let p=null,q=null;
   return s.map(e=>{const d=p&&e.stand>=p.stand?e.stand-p.stand:null,h=q&&!e.geschat&&hasLoc(q.loc)&&hasLoc(e.loc)?hav(q.loc,e.loc):null;
-    let seg=null,lad=null;const pq=q;p=e;if(!e.geschat)q=e;
+    let seg=null,lad=null,stil=null;const pq=q;p=e;if(!e.geschat)q=e;
     const dq=pq&&!e.geschat&&e.stand>=pq.stand?e.stand-pq.stand:null;
     if(pq&&dq!=null){const d=dq,p=pq,rr=num(e.radius),pr=num(e.startRadius)!=null?num(e.startRadius):num(p.radius),ea=num(e.accu),pa=num(p.accu);
       if(!e.laden&&e.ladenVoor&&num(e.startRadius)!=null&&num(p.radius)!=null&&e.startRadius>num(p.radius))lad={rad:e.startRadius-num(p.radius),pct:null,voor:true};
+      if(!e.laden&&!e.ladenVoor){const p0=num(p.radius),sr=num(e.startRadius);
+        if(d===0&&rr!=null&&p0!=null&&rr<p0)stil={drop:p0-rr,soort:e.stil||'stilstand',temp:num(e.temp)};
+        else if(d>0&&sr!=null&&p0!=null&&sr<p0)stil={drop:p0-sr,soort:'vertrek',temp:num(e.temp)}}
       if(e.laden){lad={rad:rr!=null&&pr!=null&&rr>pr?rr-pr:null,pct:ea!=null&&pa!=null&&ea>pa?ea-pa:null}}
       else if(d>0){const ts=[num(p.temp),num(e.temp)].filter(v=>v!=null);seg={km:d,drop:rr!=null&&pr!=null&&pr>rr?pr-rr:null,pct:ea!=null&&pa!=null&&pa>ea?pa-ea:null,temp:ts.length?ts.reduce((a,b)=>a+b,0)/ts.length:null};if(seg.drop==null&&seg.pct==null)seg=null}}
-    return {...e,diff:d,hem:h,seg,lad}});
+    return {...e,diff:d,hem:h,seg,lad,stil}});
 }
 const SO=['Zakelijk','Privé','Woon-werk'],SC={Zakelijk:'var(--blue)','Privé':'var(--acc)','Woon-werk':'var(--c3)'};
 function perMonth(s){
@@ -604,6 +615,24 @@ function xLabels(keys,P,bw,H,small){const every=bw<30?Math.ceil(30/bw):1;return 
 const figs=[];
 function fig(id,fn){const svg=$(id+' svg');const d=()=>{const W=svg.clientWidth,H=svg.clientHeight;if(W&&H)svg.innerHTML=fn(W,H)};if(window.ResizeObserver){const ro=new ResizeObserver(d);ro.observe(svg)}figs.push(d)}
 function redrawFigs(){for(const f of figs)f()}
+function stilPerMonth(){const m={};for(const e of withDiffs()){if(!e.stil)continue;const k=e.datum.slice(0,7),q=m[k]=m[k]||{voorverwarmen:0,stilstand:0,vertrek:0,n:{voorverwarmen:0,stilstand:0,vertrek:0}};q[e.stil.soort]+=e.stil.drop;q.n[e.stil.soort]++}return m}
+fig('#g7',(W,H)=>{
+  const m=stilPerMonth(),keys=Object.keys(m).sort().slice(W<520?-6:-12),K=['vertrek','stilstand','voorverwarmen'],C={voorverwarmen:'var(--acc)',stilstand:'var(--mut)',vertrek:'var(--blue)'};
+  if(!keys.length)return empty(W,H,'Nog geen verbruik zonder rijden vastgelegd');
+  const P={l:46,r:6,t:18,b:26},iw=W-P.l-P.r,ih=H-P.t-P.b,tot=k=>K.reduce((a,x)=>a+m[k][x],0),tk=ticks(Math.max(...keys.map(tot))),bw=iw/keys.length,g=Math.min(14,bw*.28);
+  let out=grid(W,H,P,tk,v=>fmt(v));
+  keys.forEach((k,i)=>{let y=P.t+ih;const x=P.l+bw*i+g/2,w=bw-g;
+    for(const so of K){const v=m[k][so];if(!v)continue;const h=ih*v/tk.top;y-=h;out+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${C[so]}"><title>${esc(mlab(k,1)+' · '+STIL[so]+': '+fmt(v)+' km actieradius ('+m[k].n[so]+'×)')}</title></rect>`}
+    if(bw>=34)out+=T(x+w/2,y-5,fmt(tot(k))+' km','middle','var(--ink)',600)});
+  return out+xLabels(keys,P,bw,H);
+});
+function renderStilSum(){const el=$('#stilSum');if(!el)return;const W=withDiffs(),st=W.filter(e=>e.stil);if(!st.length){el.textContent='';return}
+  const mk=today().slice(0,7),mm=W.filter(e=>e.datum.startsWith(mk)),sd=mm.reduce((a,e)=>a+(e.stil?e.stil.drop:0),0),rd=mm.reduce((a,e)=>a+(e.seg&&e.seg.drop?e.seg.drop:0),0);
+  const vv=st.filter(e=>e.stil.soort==='voorverwarmen'),kwh=v=>cap&&maxr?(v/maxr*cap):null,f1=v=>v.toLocaleString('nl-NL',{maximumFractionDigits:1});
+  const p=[];if(sd)p.push(`Deze maand ${fmt(sd)} km actieradius zonder rijden${kwh(sd)!=null?' (± '+f1(kwh(sd))+' kWh)':''}${rd+sd?', '+Math.round(sd/(rd+sd)*100)+'% van je totale verbruik':''}.`);
+  if(vv.length){const a=vv.reduce((x,e)=>x+e.stil.drop,0)/vv.length;p.push(`Voorverwarmen kost gemiddeld ${fmt(Math.round(a))} km actieradius${kwh(a)!=null?' (± '+f1(kwh(a))+' kWh)':''} per keer (${vv.length}×).`);
+    const k=vv.filter(e=>e.stil.temp!=null&&e.stil.temp<5),w=vv.filter(e=>e.stil.temp!=null&&e.stil.temp>=5);if(k.length&&w.length){const av=L=>Math.round(L.reduce((x,e)=>x+e.stil.drop,0)/L.length);p.push(`Onder 5°C ${fmt(av(k))} km per keer, vanaf 5°C ${fmt(av(w))} km.`)}}
+  el.textContent=p.join(' ')}
 fig('#g1',(W,H)=>{
   const m=perMonth(lastS),keys=Object.keys(m).sort().slice(W<520?-6:-12);
   if(!keys.length)return empty(W,H,'Nog geen gereden kilometers');
@@ -997,7 +1026,7 @@ function renderPlekQ(){
       <p class="pqk">Andere plek</p>
       <input id="pqZoek" type="search" autocomplete="off" placeholder="Zoek op naam, adres of categorie" aria-label="Zoek een plek" value="${esc(d.zoek||'')}">
       <div class="pqlist" id="pqRes"></div>
-      <div class="acts" style="margin-top:10px"><button class="btn small" type="button" data-pq="anders">+ Nieuwe plek</button><button class="btn small" type="button" data-pq="niet" style="border:0;background:none;color:var(--mut)">Zonder plek verder</button></div></div>`;
+      <div class="acts" style="margin-top:10px"><button class="btn small" type="button" data-pq="anders">+ Nieuwe plek</button><button class="btn small" type="button" data-pq="niet" style="border:0;background:none;color:var(--mut)">Zonder plek verder</button></div>${!d.missing&&prevByTime(d)?'<p style="margin:8px 0 0"><button class="btn small" type="button" data-pq="stil">Niet gereden: alleen actieradius bijwerken</button></p>':''}</div>`;
     renderZoek();fillAgenda(d);return}
   if(d.plekStap==='zelf'){
     el.innerHTML=`<div class="sug"><h3>Nieuwe plek</h3><p>${d.geoFout?esc(d.geoFout)+' Vul de plek hieronder zelf in. ':''}Met een adres kan de app de positie schatten en de afstand controleren.</p>
@@ -1021,6 +1050,7 @@ $('#plekQ').addEventListener('click',ev=>{
   const b=ev.target.closest('[data-pq]');if(!b||!draft)return;const d=draft,a=b.dataset.pq;
   if(a==='ja'){const p=d.kandidaat.p;if(p.bron!=='foto'){p.lat=d.loc.lat;p.lon=d.loc.lon;p.bron='foto';savePrefs()}
     d.loc={...d.loc,naam:p.naam,plekId:p.id};$('#fLoc').value=p.naam;d.plekStap='klaar'}
+  else if(a==='stil'){closeSheet();stilOpen();return}
   else if(a==='nee'){d.plekStap='nieuw'}
   else if(a==='gpsplek'){const p=d.gps.n.p;if(p.bron!=='foto'){p.lat=d.gps.c.lat;p.lon=d.gps.c.lon;p.bron='foto';savePrefs()}d.loc={naam:p.naam,plekId:p.id,lat:p.lat,lon:p.lon,bron:'plek',exact:true};$('#fLoc').value=p.naam;d.plekStap='klaar';applyProj(d,p.id,'')}
   else if(a==='gpsnieuw'){d.loc={lat:d.gps.c.lat,lon:d.gps.c.lon,bron:'gps',naam:''};d.kandidaat=null;d.gpsAdres=d.gps.adres||'';d.plekStap='nieuw'}
@@ -1201,7 +1231,7 @@ const thuisPl=()=>(plekken||[]).find(p=>p.id==='thuis'||p.categorie==='Thuis')||
 const plLoc=p=>p?{naam:p.naam,plekId:p.id,lat:hasLoc(p)?p.lat:null,lon:hasLoc(p)?p.lon:null,bron:hasLoc(p)?'plek':null,exact:p.bron==='foto'}:null;
 function homeHint(d){if(d.missing)return'';const th=thuisPl(),vl=vanLoc(d),t=d.tijd||nowTime();if(!th||t<'16:00'||(vl&&vl.plekId===th.id))return'';
   return `<div class="acts" style="margin:0 0 10px"><button class="btn pri" type="button" data-pq="kiesplek" data-id="${esc(th.id)}">Naar ${esc(th.naam)}</button></div><p class="note uitleg" style="margin:-4px 0 10px">Het is na 16:00 en je vertrekt niet van ${esc(th.naam)}: waarschijnlijk ga je naar huis.</p>`}
-function morningCheck(d){
+function morningCheck(d){if(d.stilMode)return;
   const th=thuisPl(),pr=prevByTime(d),t=d.tijd||nowTime();if(!th||!pr||!pr.loc||!pr.loc.naam||t>='12:00'||pr.datum>=d.datum||samePl(pr.loc,plLoc(th)))return;
   const kb=kmBetween(pr.loc,plLoc(th),null);
   d.van=plLoc(th);d.mistRit={van:pr.loc.naam,naar:th.naam,wanneer:(dnum(d.datum)-dnum(pr.datum)===1?'gisteren':'op '+fdate(pr.datum)),km:kb?kb.km:0};
@@ -1241,6 +1271,7 @@ function renderRit(){
   const pr=prevByTime(d),vl=vanLoc(d),nl=d.loc&&d.loc.naam?d.loc:null,ex=d.verwacht;
   if(!pr){el.innerHTML=`<div class="ritrow"><span class="lbl">Plek</span><b class="${nl?'':'leeg'}">${nl?esc(nl.naam):'nog kiezen'}</b>${nl?'<button class="btn" type="button" data-rit="naar">Wijzig</button>':''}</div><div class="ritexp">Eerste stand: dit is je beginpunt.</div>`;el.classList.remove('hide');return}
   const km=d.stand&&d.stand>=pr.stand?d.stand-pr.stand:null;
+  if(d.stilMode||(km===0&&d.stil)){el.innerHTML=`<div class="ritrow"><span class="lbl">Stil</span><b>${esc(nl?nl.naam:(pr.loc&&pr.loc.naam)||'vorige plek')}</b></div><div class="ritexp">Niet gereden: alleen de actieradius wordt bijgewerkt (vorige: ${num(pr.radius)!=null?fmt(pr.radius)+' km':'onbekend'}).</div>`;el.classList.remove('hide');return}
   el.innerHTML=`<div class="ritrow"><span class="lbl">Van</span><b class="${vl&&vl.naam?'':'leeg'}">${vl&&vl.naam?esc(vl.naam):'onbekend'}</b><button class="btn" type="button" data-rit="van">Wijzig</button></div>
     <div class="ritrow"><span class="lbl">Naar</span><b class="${nl?'':'leeg'}">${nl?esc(nl.naam):'nog kiezen'}</b>${nl?'<button class="btn" type="button" data-rit="naar">Wijzig</button>':''}</div>
     ${nl?`<div class="ritexp">${ex?`Verwacht: <b>${esc(fmt(ex.km))} km</b>, op de teller ongeveer <b>${esc(fmt(d.verwachtScaled||pr.stand+ex.km+(ex.mist||0)))}</b>${d.verwachtScaled?' (passend gemaakt tot de volgende stand)':''}`:'Geen verwachting mogelijk voor deze rit; vul de stand in.'}${d.project?`<br>Projectnummer: <b style="font:700 15px Arial,sans-serif;color:var(--ink)">${esc(d.project)}</b>${d.projAutoVal===d.project?' (uit je agenda)':''}`:''}${km!=null?`<br>Volgens de ingevulde stand: ${esc(fmt(km))} km gereden.`:''}${d.verwachtRad&&!d.laden?`<br>Actieradius: ${esc(fmt(d.verwachtRad.start))} km bij vertrek, verwacht bij aankomst <b>${esc(fmt(d.verwachtRad.end))} km</b>`:''}</div>`:''}`;
@@ -1252,7 +1283,7 @@ function renderRit(){
   el.classList.remove('hide');
 }
 function ladenCheck(d){
-  if(!d||d.id||d.laden||d.ladenVoor||d.ladenAntw||!d.loc||!d.loc.naam)return null;const pr=prevByTime(d);if(!pr)return null;
+  if(!d||d.id||d.stilMode||d.laden||d.ladenVoor||d.ladenAntw||!d.loc||!d.loc.naam)return null;const pr=prevByTime(d);if(!pr||d.stand===pr.stand)return null;
   const p0=num(pr.radius),start=num(d.startRadius)!=null?num(d.startRadius):p0;if(start==null)return null;
   if(p0!=null&&ladenGrens>0&&p0<ladenGrens&&num(d.startRadius)==null)return{t:`Je vorige rit eindigde met ${fmt(p0)} km actieradius. Heb je voor vertrek geladen?`};
   const ex=d.verwacht,es=estimate(lastS),eff=es.eff&&es.eff>.3&&es.eff<1.6?es.eff:1,km=d.stand&&d.stand>pr.stand?d.stand-pr.stand:ex?ex.km:null;
@@ -1443,7 +1474,7 @@ function renderEff(s){
     return (ladRow||'')+`<div class="seg"><span>${esc(fdate(e.datum))}${e.seg.temp!=null?'<br><small style="color:var(--mut)">'+esc(fmtT(e.seg.temp))+'C</small>':''}</span><span class="bar" title="${fmt(e.seg.km)} km gereden, ${fmt(e.seg.drop)} km actieradius gebruikt"><i class="${ef<.85?'lo':''}" style="width:${w.toFixed(1)}%"></i><s style="left:${(100/1.5).toFixed(1)}%"></s><em>${fmt(e.seg.km)} km / ${fmt(e.seg.drop)} km</em></span><span class="v">${Math.round(ef*100)}%</span></div>`}).join('')
     :'<div class="empty">Voer twee ritten in met de actieradius erbij (zonder te laden ertussen), dan zie je hier hoe efficiënt je rijdt.</div>';
 }
-function render(){try{renderXlCard()}catch(e){}
+function render(){try{renderXlCard()}catch(e){}try{renderStilSum()}catch(e){}
   const s=withDiffs(),last=s[s.length-1];lastS=s;renderEff(s);renderBat(s);renderStyle(s);renderSuggest(s);renderRemind(s);renderOnderhoud();renderMonth();renderSd();renderPlekList();renderTrips();fillXlPer();redrawFigs();renderCmpNote();
   const digits=last?String(Math.round(last.stand)).padStart(6,'0'):'000000';
   $('#odo').innerHTML=[...digits].map((c,i)=>`<span class="roll" style="animation-delay:${i*40}ms">${esc(c)}</span>`).join('')+'<span class="u">km</span>';
@@ -1544,6 +1575,13 @@ async function catchUp(){
 }
 if(LOCAL){addEventListener('online',()=>setTimeout(catchUp,2000));setTimeout(catchUp,5000)}
 if(LOCAL){document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(rijCheck,800)});setTimeout(rijCheck,2500)}
+const STIL={voorverwarmen:'Voorverwarmen / standkachel',stilstand:'Stilgestaan',vertrek:'Verschil bij vertrek'};
+$('#stilQ').addEventListener('click',ev=>{const b=ev.target.closest('[data-stil]');if(!b||!draft)return;const k=b.dataset.stil;
+  if(k==='fout'){draft.stil=null;$('#fStand').value='';draft.standAutoVal=null;updIssues();setTimeout(()=>$('#fStand').focus(),30);return}
+  draft.stil=k;updIssues()});
+function stilOpen(){const pr=[...entries].filter(x=>!x.geschat).sort(cmp).pop();if(!pr)return;
+  const d={datum:today(),soort:lastSoort,akkoord:[],tijd:nowTime(),t:Date.now(),stilMode:true,stand:pr.stand,loc:pr.loc?{...pr.loc}:null};
+  openSheet(d,null);d.plekStap='klaar';$('#fStand').value=String(pr.stand);d.standAutoVal=null;$('#fLoc').value=pr.loc&&pr.loc.naam||'';renderPlekQ();updIssues();setTimeout(()=>{$('#fRad').focus()},80)}
 function showField(id){const el=$('#'+id),dt=el&&el.closest('details');if(dt&&!dt.open)dt.open=true}
 function placeSd(d){const l=$('#sdLab');(sdAan||(d&&d.sd)?$('#sdSlot'):$('#sdHome')).appendChild(l)}
 function detSummary(){const d=draft;if(!d)return;const p=[];
@@ -1589,6 +1627,11 @@ function updIssues(){
   syncDraft();prefillStand();syncDraft();prefillWeg();prefillRad();syncDraft();autoRoute();syncDraft();renderStandHint();renderRadHint();let is=checks(draft,entries);
   if(draft.id&&corrDiffs(draft).length&&!draft.reden)is=[{c:'reden',k:'e',f:'fReden',fixed:true,t:'Je wijzigt een eerder opgeslagen stand. Vul de reden van de wijziging in; die wordt bewaard.'},...is];
   if(draft.plekStap==='vraag')is.unshift({c:'plekvraag',k:'e',f:'pqJa',fixed:true,t:'Beantwoord eerst de vraag over de plek hierboven.'});
+  {const pr=prevByTime(draft),rr=num(draft.radius),p0=pr&&num(pr.radius),eq=pr&&draft.stand&&draft.stand===pr.stand&&!draft.laden&&rr!=null&&p0!=null&&rr<p0;
+    if(!eq&&draft.stil&&!draft.stilMode)draft.stil=null;
+    $('#stilQ').innerHTML=eq?`<div class="sug" style="margin:0 0 12px"><h3>Niet gereden, wel ${fmt(p0-rr)} km actieradius minder</h3><p>De stand is gelijk aan je vorige invoer. Wat gebeurde er?</p>
+      <div class="acts">${['voorverwarmen','stilstand'].map(k=>`<button class="btn small${draft.stil===k?' pri':''}" type="button" data-stil="${k}">${esc(STIL[k])}</button>`).join('')}<button class="btn small" type="button" data-stil="fout">Verkeerd ingevuld</button></div>
+      <p class="note uitleg" style="margin:6px 0 0">Dit telt niet als rit en komt niet op de kilometerbon. Het verbruik zie je bij Grafieken → Accu, en je volgende rit rekent vanaf deze actieradius.</p></div>`:''}
   draft.ladenQ=ladenCheck(draft);
   if(draft.ladenQ)is.unshift({c:'ladenvraag',k:'e',f:'ritBox',fixed:true,t:'Beantwoord eerst de vraag of je hebt geladen (bovenaan).'});
   if(draft.ladenVoor&&!draft.id&&num(draft.startRadius)==null)is.unshift({c:'ladenstart',k:'e',f:'fStartRad',fixed:true,t:'Vul de actieradius bij vertrek in (na het laden).'});
@@ -1653,7 +1696,7 @@ $('#save').onclick=async()=>{
   const d=draft,b=$('#save');b.disabled=true;b.textContent='Opslaan…';
   try{
     if(d.blob&&assets){try{const r=await assets.upload(d.blob);d.fotoId=r.id}catch(e){}}
-    const rec={id:d.id||('s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),datum:d.datum,stand:d.stand,soort:d.soort,omschrijving:d.omschrijving||'',fotoId:d.fotoId||null,ai:d.ai||null,akkoord:d.akkoord||[],t:d.t||Date.now(),route:d.route||'',fotoTijd:d.fotoTijd||null,tijd:d.tijd||'',radius:num(d.radius),startRadius:num(d.startRadius),temp:num(d.temp),accu:num(d.accu),laden:!!d.laden,ladenVoor:!!d.ladenVoor&&!d.laden,sd:!!d.sd,ander:!!d.ander,project:d.project||'',...(LOCAL&&num(d.temp)==null&&localStorage.getItem('km-temp')!=='uit'&&!d.id?{tempTodo:true}:{}),...(LOCAL&&!d.project&&!d.id&&window.KM_ms&&window.KM_ms.config().client?{agTodo:true}:{}),bestuurder:d.ander?(d.bestuurder||''):'',weg:d.weg||'',van:d.van?{naam:d.van.naam,plekId:d.van.plekId||null,lat:hasLoc(d.van)?d.van.lat:null,lon:hasLoc(d.van)?d.van.lon:null,bron:d.van.bron||null,exact:!!d.van.exact}:null,
+    const rec={id:d.id||('s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),datum:d.datum,stand:d.stand,soort:d.soort,omschrijving:d.omschrijving||'',fotoId:d.fotoId||null,ai:d.ai||null,akkoord:d.akkoord||[],t:d.t||Date.now(),route:d.route||'',fotoTijd:d.fotoTijd||null,tijd:d.tijd||'',radius:num(d.radius),startRadius:num(d.startRadius),temp:num(d.temp),accu:num(d.accu),laden:!!d.laden,ladenVoor:!!d.ladenVoor&&!d.laden,sd:!!d.sd,ander:!!d.ander,project:d.project||'',...(d.stil?{stil:d.stil}:{}),...(LOCAL&&num(d.temp)==null&&localStorage.getItem('km-temp')!=='uit'&&!d.id?{tempTodo:true}:{}),...(LOCAL&&!d.project&&!d.id&&window.KM_ms&&window.KM_ms.config().client?{agTodo:true}:{}),bestuurder:d.ander?(d.bestuurder||''):'',weg:d.weg||'',van:d.van?{naam:d.van.naam,plekId:d.van.plekId||null,lat:hasLoc(d.van)?d.van.lat:null,lon:hasLoc(d.van)?d.van.lon:null,bron:d.van.bron||null,exact:!!d.van.exact}:null,
       loc:d.loc&&(hasLoc(d.loc)||d.loc.naam)?{naam:d.loc.naam||'',lat:hasLoc(d.loc)?d.loc.lat:null,lon:hasLoc(d.loc)?d.loc.lon:null,bron:d.loc.bron||null,plekId:d.loc.plekId||null,exact:!!d.loc.exact}:null};
     {const o=d.id&&entries.find(x=>x.id===d.id),df=corrDiffs({...rec,id:d.id});rec.correcties=[...((o&&o.correcties)||[])];
       if(o&&df.length)rec.correcties.push({op:fdate(today())+' '+nowTime(),wijz:df,reden:d.reden||''})}
