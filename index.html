@@ -190,7 +190,7 @@ a.btn{text-decoration:none}
 .stepper{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:8px;align-items:stretch}
 .stepper .bigin{text-align:center}
 .btn.step{padding:0;font:900 28px/1 "Maven Pro",sans-serif;color:var(--blue);min-height:56px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.more{margin:0 0 12px}.more summary{cursor:pointer;color:var(--mut);font-size:14px;font-weight:700;min-height:32px;display:flex;align-items:center}
+.more{margin:0 0 12px}.det{border:1px solid var(--line);border-radius:12px;padding:4px 12px}.det[open]{padding-bottom:8px}.det summary{justify-content:space-between;gap:10px}.det summary small{font-weight:400;color:var(--mut);font-size:12px;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.more summary{cursor:pointer;color:var(--mut);font-size:14px;font-weight:700;min-height:32px;display:flex;align-items:center}
 .more[open] summary{margin-bottom:4px}
 #plekQ .sug{margin:0 0 14px;border-color:var(--acc)}#plekQ .sug p{margin-bottom:10px}#plekQ .f{margin-bottom:10px}.sug .acts{display:flex;gap:10px;flex-wrap:wrap}
 </style>
@@ -223,6 +223,7 @@ a.btn{text-decoration:none}
 </div></nav>
 <main class="wrap">
  <div data-tab="overzicht">
+  <div id="rijCard"></div>
   <div id="xlCard"></div>
   <div id="remind" class="banner hide" style="margin-top:20px"></div>
   <div id="gapBan" class="hide"></div>
@@ -456,25 +457,28 @@ a.btn{text-decoration:none}
     <div class="f"><label for="fStand">Kilometerstand</label>
       <div class="stepper"><button type="button" class="btn step" data-step="-1" aria-label="1 km minder">−</button><input id="fStand" class="bigin" inputmode="numeric" autocomplete="off" placeholder="bijv. 48213"><button type="button" class="btn step" data-step="1" aria-label="1 km meer">+</button></div>
       <p class="note uitleg dyn" id="standHint" style="margin:2px 0 0"></p></div>
+    <input id="fAccu" type="hidden">
+    <div class="f"><label for="fRad">Actieradius nu (km)</label>
+      <div class="stepper"><button type="button" class="btn step" data-step="-1" data-for="fRad" aria-label="1 km minder actieradius">−</button><input id="fRad" class="bigin" inputmode="numeric" autocomplete="off" placeholder="bijv. 205"><button type="button" class="btn step" data-step="1" data-for="fRad" aria-label="1 km meer actieradius">+</button></div>
+      <p class="note uitleg dyn" id="radHint" style="margin:2px 0 0"></p></div>
+    <div id="sdSlot"></div>
+    <details class="more det" id="moreBox"><summary><span>Meer details</span><small id="detSum"></small></summary>
     <div class="two">
       <div class="f"><label for="fDate">Datum</label><input id="fDate" type="date"></div>
       <div class="f"><label for="fTijd">Tijd</label><input id="fTijd" type="time"></div>
     </div>
     <div class="f" style="max-width:260px"><label for="fStartRad">Actieradius bij vertrek (km)</label><input id="fStartRad" inputmode="numeric" autocomplete="off" placeholder="km"></div>
-    <input id="fAccu" type="hidden">
-    <div class="f"><label for="fRad">Actieradius nu (km)</label>
-      <div class="stepper"><button type="button" class="btn step" data-step="-1" data-for="fRad" aria-label="1 km minder actieradius">−</button><input id="fRad" class="bigin" inputmode="numeric" autocomplete="off" placeholder="bijv. 205"><button type="button" class="btn step" data-step="1" data-for="fRad" aria-label="1 km meer actieradius">+</button></div>
-      <p class="note uitleg dyn" id="radHint" style="margin:2px 0 0"></p></div>
     <div class="two">
       <div class="f"><label for="fTemp">Buitentemp. (°C) <span class="opt" id="tempSrc"></span></label><input id="fTemp" inputmode="text" autocomplete="off" placeholder="bijv. 6"></div>
       <div class="f"><label for="fWeg">Vooral gereden op</label><select id="fWeg"><option value="">Onbekend</option><option>Snelweg</option><option>Buitenweg</option><option>Stad</option><option>Gemengd</option></select></div>
     </div>
-    <label class="chk" style="margin-top:-4px"><input type="checkbox" id="fLaden"> Geladen <span class="opt">(voor of tijdens deze rit)</span></label>
-    <label class="chk" style="margin-top:-8px"><input type="checkbox" id="fSd"> Privérit tijdens SLA <span class="opt">(deze rit)</span></label>
+    <label class="chk"><input type="checkbox" id="fLaden"> Geladen <span class="opt">(voor of tijdens deze rit)</span></label>
+    <div id="sdHome">
+    <label class="chk" id="sdLab"><input type="checkbox" id="fSd"> Privérit tijdens SLA <span class="opt">(deze rit)</span></label>
+    </div>
+    <div class="f"><label for="fRoute">Hoe heb je gereden? <span class="opt">(verplicht als de kilometers niet bij de afstand passen)</span></label><input id="fRoute" autocomplete="off" placeholder="bijv. Amersfoort → klant Utrecht → terug via Hilversum"></div>
     <div class="f"><label for="fOms">Omschrijving (optioneel)</label><input id="fOms" placeholder="bijv. klant Utrecht"></div>
     <div class="f"><label for="fLoc">Naar <span class="opt">(kies een plek of typ een adres)</span></label><input id="fLoc" list="plekList" autocomplete="off" placeholder="kies een plek of typ een adres"><datalist id="plekList"></datalist><p class="note" id="locInfo" style="margin:0"></p></div>
-    <div class="f"><label for="fRoute">Hoe heb je gereden? <span class="opt">(verplicht als de kilometers niet bij de afstand passen)</span></label><input id="fRoute" autocomplete="off" placeholder="bijv. Amersfoort → klant Utrecht → terug via Hilversum"></div>
-    <details class="more" id="moreBox"><summary>Meer opties</summary>
       <label class="chk"><input type="checkbox" id="fAnder"> Andere gebruiker <span class="opt">(iemand anders reed deze rit)</span></label>
       <div class="f"><label for="fProj">Projectnummer <span class="opt">optioneel</span></label><input id="fProj" autocomplete="off" placeholder="bijv. P2026-014"></div>
       <div class="f hide" id="anderBox"><label for="fBest">Naam bestuurder <span class="opt">optioneel</span></label><input id="fBest" autocomplete="off" placeholder="bijv. collega Jan"></div>
@@ -1258,7 +1262,7 @@ function ladenCheck(d){
 }
 $('#ritBox').addEventListener('click',ev=>{const b=ev.target.closest('[data-rit]');if(!b||!draft)return;const d=draft;
   const lr=b.dataset.rit;
-  if(lr==='lvoor'){d.ladenVoor=true;d.ladenAntw='voor';$('#fStartRad').value='';updIssues();setTimeout(()=>{$('#fStartRad').scrollIntoView({block:'center'});$('#fStartRad').focus()},30);return}
+  if(lr==='lvoor'){d.ladenVoor=true;d.ladenAntw='voor';$('#fStartRad').value='';updIssues();setTimeout(()=>{showField('fStartRad');$('#fStartRad').scrollIntoView({block:'center'});$('#fStartRad').focus()},30);return}
   if(lr==='londerweg'){d.ladenAntw='onderweg';$('#fLaden').checked=true;d.ladenHand=true;$('#fRad').value='';d.radAutoVal=null;updIssues();setTimeout(()=>{$('#fRad').scrollIntoView({block:'center'});$('#fRad').focus()},30);return}
   if(lr==='lnee'){d.ladenAntw='nee';updIssues();return}
   if(b.dataset.rit==='van'){d.vanTerug=d.plekStap&&d.plekStap!=='kiesvan'?d.plekStap:'klaar';d.plekStap='kiesvan'}
@@ -1272,6 +1276,7 @@ function kmBetween(vl,nl,excl){
   if(!vl||!nl)return null;let km=null,why='';
   if(vl.plekId&&nl.plekId){const tk=typicalKm(vl.plekId,nl.plekId,excl);if(tk){km=tk.km;why=`normaal voor ${vl.naam} naar ${nl.naam}, ${tk.n} keer gereden`}}
   if(km==null&&vl.plekId&&nl.plekId){const af=afstanden.find(x=>!x.via&&((x.a===vl.plekId&&x.b===nl.plekId)||(x.b===vl.plekId&&x.a===nl.plekId)));if(af){km=af.km;why=`volgens je afstandentabel: ${vl.naam} naar ${nl.naam}`}}
+  if(km==null){const fx=l=>hasLoc(l)?l:l.plekId&&plekBy(l.plekId)&&hasLoc(plekBy(l.plekId))?{...l,lat:plekBy(l.plekId).lat,lon:plekBy(l.plekId).lon}:l;vl=fx(vl);nl=fx(nl)}
   if(km==null&&hasLoc(vl)&&hasLoc(nl)){const h=hav(vl,nl);if(h>=1){km=Math.round(h*1.3);why=`${fmt(h)} km hemelsbreed van ${vl.naam||'de vorige plek'} naar ${nl.naam||'hier'}, keer 1,3 voor de weg`}}
   return km==null?null:{km,why};
 }
@@ -1475,6 +1480,7 @@ function openSheet(d,blob){
   $('#fLoc').value=d.loc&&d.loc.naam||'';$('#fRoute').value=d.route||'';
   $('#status').textContent=d.geschat?'Dit is een geschatte stand (verdeeld over een gat). Pas hem aan als je de echte stand weet; dan telt hij als echte stand.':'';$('#status').className='status'+(d.geschat?' w':'');
   $('#del').classList.toggle('hide',!d.id);$('#del').textContent='Verwijderen';$('#del').dataset.sure='';
+  $('#moreBox').open=false;placeSd(d);
   $('#ov').classList.add('on');updIssues();showLoc();
   $('#plekList').innerHTML=(plekken||[]).map(p=>`<option value="${esc(p.naam)}">${esc([p.categorie,p.adres].filter(Boolean).join(' · '))}</option>`).join('');
   if(!d.id&&!d.missing)morningCheck(d);
@@ -1494,7 +1500,32 @@ async function fillTemp(d){
     if(draft!==d||t==null||$('#fTemp').value)return;$('#fTemp').value=String(Math.round(t*10)/10).replace('.',',');d.tempAuto=true;updIssues();
     const n=$('#tempSrc');if(n)n.textContent='automatisch (Open-Meteo)'}catch(e){}
 }
-function closeSheet(){if(ctrl)ctrl.abort();ctrl=null;$('#ov').classList.remove('on');draft=null}
+/* ---------- heb je gereden? (lokaal, via GPS bij openen) ---------- */
+let rijT=0;
+async function rijCheck(){
+  if(!LOCAL||draft||Date.now()-rijT<60000)return;rijT=Date.now();
+  try{const q=await navigator.permissions.query({name:'geolocation'});if(q.state!=='granted')return}catch(e){return}
+  const ls=[...entries].filter(x=>!x.geschat).sort(cmp).pop();if(!ls||!ls.loc)return;
+  const pl=ls.loc.plekId&&plekBy(ls.loc.plekId),ll=pl&&hasLoc(pl)?pl:hasLoc(ls.loc)?ls.loc:null;if(!ll)return;
+  let c;try{c=await getPosC()}catch(e){return}if(c.acc&&c.acc>250)return;
+  const dm=hav(c,ll)*1000,box=$('#rijCard');if(!box)return;
+  const key=ls.id+'|'+Math.round(c.lat*200)+'|'+Math.round(c.lon*200);
+  if(dm<800||localStorage.getItem('km-rijnee')===key){box.innerHTML='';return}
+  const n=nearest({lat:c.lat,lon:c.lon});
+  box.innerHTML=`<div class="sug" style="margin-top:20px;border-color:var(--acc)"><h3>🚗 Heb je gereden?</h3><p>Je laatste rit eindigde bij ${esc(ls.loc.naam||'je vorige plek')}, maar je telefoon is nu ${n?'bij <b>'+esc(n.p.naam)+'</b>':'ergens anders'} (${esc(fdist(dm))} hemelsbreed).</p>
+    <div class="acts"><button class="btn pri" type="button" data-rij="ja">Rit invoeren</button><button class="btn" type="button" data-rij="nee">Nee</button></div></div>`;
+  box.dataset.key=key;
+}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-rij]');if(!b)return;const box=$('#rijCard');
+  if(b.dataset.rij==='nee')localStorage.setItem('km-rijnee',box.dataset.key||'');box.innerHTML='';if(b.dataset.rij==='ja')$('#startKm').click()});
+if(LOCAL){document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(rijCheck,800)});setTimeout(rijCheck,2500)}
+function showField(id){const el=$('#'+id),dt=el&&el.closest('details');if(dt&&!dt.open)dt.open=true}
+function placeSd(d){const l=$('#sdLab');(sdAan||(d&&d.sd)?$('#sdSlot'):$('#sdHome')).appendChild(l)}
+function detSummary(){const d=draft;if(!d)return;const p=[];
+  p.push(d.datum===today()?'vandaag':fdate(d.datum));if(d.tijd)p.push(d.tijd);
+  if(num(d.temp)!=null)p.push(String(d.temp).replace('.',',')+'°C');if(d.weg)p.push(d.weg.toLowerCase());if(d.laden)p.push('geladen');if(d.project)p.push(d.project);if(d.route)p.push('route');if(d.ander)p.push('andere bestuurder');
+  $('#detSum').textContent=p.join(' · ')}
+function closeSheet(){if(ctrl)ctrl.abort();ctrl=null;$('#ov').classList.remove('on');draft=null;{const rc=$('#rijCard');if(rc)rc.innerHTML=''}rijT=0}
 function syncDraft(){
   const v=parseInt($('#fStand').value.replace(/\D/g,''),10),dt=$('#fDate').value;
   const rv=parseInt($('#fRad').value.replace(/\D/g,''),10),av=parseInt($('#fAccu').value.replace(/\D/g,''),10);
@@ -1541,10 +1572,11 @@ function updIssues(){
     if(!sdPeriodes.some(pp=>pp.van<=t&&(!pp.tot||pp.tot>=t)))is.push({c:'slabuiten',k:'i',f:'fSd',t:'Let op: deze privérit valt buiten je vastgelegde SLA-diensten. Klopt dat, dan kun je gewoon opslaan.'})}
   $('#iss').innerHTML=is.map(x=>`<div class="is ${x.k}"><div>${esc(x.t)}</div>${x.k==='i'?'':`<div class="acts">
     <button class="btn small" type="button" data-fix="${x.f}">Aanpassen</button>${x.fixed?'':`<button class="btn small" type="button" data-ok="${x.c}">Klopt zo</button>`}</div>`}</div>`).join('');
+  is.filter(x=>x.k==='e'&&x.f).forEach(x=>{const el=$('#'+x.f);if(el&&el.closest('#moreBox')&&!['fReden'].includes(x.f))$('#moreBox').open=true});
   const real=is.filter(x=>x.k!=='i');
   $('#save').disabled=real.some(x=>x.fixed);
   const nieuw=!draft.id&&prevByTime(draft);$('#save').textContent=(real.length&&!real.some(x=>x.fixed)?'Toch ':'')+(nieuw?'rit bevestigen':'opslaan');$('#save').textContent=$('#save').textContent.charAt(0).toUpperCase()+$('#save').textContent.slice(1);
-  renderRit();
+  renderRit();detSummary();
 }
 ['#fReden','#fStand','#fDate','#fOms','#fRoute','#fTijd'].forEach(s=>$(s).addEventListener('input',updIssues));
 $('#fRoute').addEventListener('input',()=>{if(draft){draft.routeHand=true;draft.routeAuto=false}});
@@ -1581,7 +1613,7 @@ async function askJson(prompt,opts){
 }
 $('#iss').addEventListener('click',ev=>{
   const f=ev.target.dataset.fix,ok=ev.target.dataset.ok;
-  if(f){const el=$('#'+f);el.focus();el.select?.()}
+  if(f){showField(f);const el=$('#'+f);el.focus();el.select?.()}
   if(ok){draft.akkoord=[...(draft.akkoord||[]),ok];updIssues()}
 });
 $('#cancel').onclick=closeSheet;
