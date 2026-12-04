@@ -1,0 +1,22 @@
+Kilometerregistratie - lokale app
+=================================
+
+Zet de INHOUD van deze map (niet de map zelf) op een website met https,
+bijvoorbeeld GitHub Pages:
+
+1. Maak een gratis account op github.com en een nieuwe repository,
+   bijvoorbeeld "kilometers" (Public).
+2. Kies "Add file" > "Upload files", sleep alle bestanden en mappen
+   uit deze zip erin en klik "Commit changes".
+3. Ga naar Settings > Pages, kies bij Branch "main" en "/ (root)", Save.
+4. Na een minuut staat de app op https://<jouw-naam>.github.io/kilometers/
+
+Op je telefoon:
+- Open dat adres in Chrome, menu (drie puntjes) > "App installeren"
+  of "Toevoegen aan startscherm".
+- Je gegevens overzetten: maak in de huidige app (claude.ai) bij
+  Instellingen > Back-up een back-up, en zet die in de nieuwe app terug
+  via Instellingen > Back-up > Back-up terugzetten.
+
+Je gegevens staan alleen op je telefoon. Maak dus geregeld een back-up
+(de app doet dat ook automatisch aan het begin van elke maand).
