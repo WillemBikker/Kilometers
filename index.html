@@ -262,7 +262,7 @@ a.btn{text-decoration:none}
     <p class="note" id="xlmsg" role="status"></p>
     </div>
     <div class="flt" id="rFlt" hidden style="max-width:620px">
-      <div class="two"><select id="rMaand" aria-label="Maand"></select><select id="rSoort" aria-label="Soort rit"><option value="">Zakelijk en privé</option><option value="Zakelijk">Alleen zakelijk</option><option value="Privé (SLA)">Alleen privé (SLA)</option></select></div>
+      <div class="two"><select id="rMaand" aria-label="Maand"></select><select id="rSoort" aria-label="Soort rit"><option value="">Alle ritten</option><option value="Zakelijk">Alleen zakelijk</option><option value="Woon-werk">Alleen woon-werk</option><option value="Privé (SLA)">Alleen privé (SLA)</option></select></div>
       <div class="two"><select id="rPlek" aria-label="Van of naar"></select><select id="rSort" aria-label="Sortering"><option value="nieuw">Nieuwste eerst</option><option value="oud">Oudste eerst</option><option value="lang">Langste eerst</option><option value="kort">Kortste eerst</option><option value="rlaag">Laagste rendement eerst</option><option value="rhoog">Hoogste rendement eerst</option></select></div>
       <div class="two"><select id="rRend" aria-label="Rendement"><option value="">Elk rendement</option><option value="hoog">100% of hoger</option><option value="mid">85 tot 100%</option><option value="laag">Onder 85%</option><option value="onb">Rendement onbekend</option></select>
         <div class="kmr"><input id="rKmMin" inputmode="numeric" autocomplete="off" placeholder="min" aria-label="Minimaal aantal km"><span>tot</span><input id="rKmMax" inputmode="numeric" autocomplete="off" placeholder="max" aria-label="Maximaal aantal km"></div></div>
@@ -277,7 +277,8 @@ a.btn{text-decoration:none}
     <div class="gnav" role="tablist" aria-label="Soort grafieken"><button type="button" data-gcat="km" aria-selected="true">Kilometers</button><button type="button" data-gcat="verbruik" aria-selected="false">Verbruik</button><button type="button" data-gcat="accu" aria-selected="false">Accu &amp; laden</button></div>
    <div data-gc="km">
     <div class="gcard" id="c_g1">
-      <div class="gh"><div><h3>Kilometers per maand</h3><p class="gsub">Alle gereden kilometers</p></div><div class="kpi" id="k_g1"></div></div>
+      <div class="gh"><div><h3>Kilometers per maand</h3><p class="gsub">Zakelijk, woon-werk en privé (SLA)</p></div><div class="kpi" id="k_g1"></div></div>
+      <div class="lg"><span><i style="background:var(--blue)"></i>Zakelijk</span><span><i style="background:var(--cold)"></i>Woon-werk</span><span><i style="background:var(--acc)"></i>Privé (SLA)</span></div>
       <div class="fig" id="g1" style=height:220px><svg role="img" aria-label="Kilometers per maand"></svg></div>
     </div>
     <div class="gcard" id="c_g8">
@@ -658,11 +659,11 @@ function withDiffs(){
       else if(d>0){const ts=[num(p.temp),num(e.temp)].filter(v=>v!=null);seg={km:d,drop:rr!=null&&pr!=null&&pr>rr?pr-rr:null,pct:ea!=null&&pa!=null&&pa>ea?pa-ea:null,temp:ts.length?ts.reduce((a,b)=>a+b,0)/ts.length:null};if(seg.drop==null&&seg.pct==null)seg=null}}
     return {...e,diff:d,hem:h,seg,lad,stil}});
 }
-const SO=['Zakelijk','Privé','Woon-werk'],SC={Zakelijk:'var(--blue)','Privé':'var(--acc)','Woon-werk':'var(--c3)'};
+const SO=['Zakelijk','Woon-werk','Privé'],SC={Zakelijk:'var(--blue)','Privé':'var(--acc)','Woon-werk':'var(--cold)'},SOL={Zakelijk:'Zakelijk','Woon-werk':'Woon-werk','Privé':'Privé (SLA)'};
 function perMonth(s){
-  const per={};
+  const per={},SM={};for(const x of ritten(s))SM[x.e.id]=x.soort==='Privé (SLA)'?'Privé':x.soort;
   for(const e of s){if(e.diff==null)continue;const k=e.datum.slice(0,7);const q=per[k]=per[k]||{Zakelijk:0,'Privé':0,'Woon-werk':0,km:0,drop:0,km2:0,pct:0,nl:0};
-    q[e.soort]=(q[e.soort]||0)+e.diff;if(e.sd){q.sd=(q.sd||0)+e.diff;q.sdn=(q.sdn||0)+1}
+    {const so=SM[e.id]||'Zakelijk';q[so]=(q[so]||0)+e.diff}if(e.sd){q.sd=(q.sd||0)+e.diff;q.sdn=(q.sdn||0)+1}
     if(e.seg){if(e.seg.drop!=null){q.km+=e.seg.km;q.drop+=e.seg.drop}if(e.seg.pct!=null){q.km2+=e.seg.km;q.pct+=e.seg.pct}if(e.seg.temp!=null){q.tk=(q.tk||0)+e.seg.km;q.ts=(q.ts||0)+e.seg.temp*e.seg.km}}if(e.lad)q.nl++}
   return per;
 }
@@ -740,10 +741,10 @@ function hbars(W,H,items,unit,id){
     out+=T(P.l+w+6,y+bh/2+4,fmt(x.v)+' '+unit,'start','var(--mut)',600)});
   return out;
 }
-const CATC={Klant:'var(--blue)',Leverancier:'var(--cold)',Werk:'var(--acc)',Thuis:'var(--mut)',Overig:'var(--c3,#8a8a8a)'};
+const CATC={'Woon-werk':'var(--cold)',Klant:'var(--blue)',Leverancier:'var(--c3)',Werk:'var(--acc)',Thuis:'var(--mut)',Overig:'var(--c3,#8a8a8a)'};
 fig('#g10',(W,H)=>{
   const R=R12(),g={};
-  for(const x of R){const pl=x.e.loc&&x.e.loc.plekId&&plekBy(x.e.loc.plekId),cat=pl&&pl.categorie||'Overig';
+  for(const x of R){const pl=x.e.loc&&x.e.loc.plekId&&plekBy(x.e.loc.plekId),cat=g10Mode==='cat'&&x.soort==='Woon-werk'?'Woon-werk':pl&&pl.categorie||'Overig';
     if(g10Mode==='klant'&&cat!=='Klant')continue;const k=g10Mode==='cat'?cat:(x.naar||'onbekend');const q=g[k]=g[k]||{v:0,n:0,cat};q.v+=x.km;q.n++}
   const items=Object.entries(g).map(([k,q])=>({label:k,v:q.v,n:q.n,col:CATC[q.cat]||'var(--blue)'})).sort((a,b)=>b.v-a.v).slice(0,8);
   const tot=R.reduce((a,x)=>a+x.km,0),kl=R.filter(x=>{const pl=x.e.loc&&x.e.loc.plekId&&plekBy(x.e.loc.plekId);return pl&&pl.categorie==='Klant'}).reduce((a,x)=>a+x.km,0);
@@ -799,7 +800,7 @@ fig('#g1',(W,H)=>{
   const tk=ticks(Math.max(...keys.map(tot))),bw=iw/keys.length,g=Math.min(14,bw*.28);
   let out=grid(W,H,P,tk,v=>fmt(v));
   keys.forEach((k,i)=>{let y=P.t+ih;const x=P.l+bw*i+g/2,w=bw-g;
-    {const v=tot(k);if(v){const h=ih*v/tk.top;y-=h;out+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="var(--blue)"><title>${esc(mlab(k,1)+': '+fmt(v)+' km')}</title></rect>`}}
+    for(const so of SO){const v=m[k][so]||0;if(!v)continue;const h=ih*v/tk.top;y-=h;out+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${SC[so]}"><title>${esc(mlab(k,1)+' · '+SOL[so]+': '+fmt(v)+' km')}</title></rect>`}
     if(bw>=34)out+=T(x+w/2,y-5,fmt(tot(k)),'middle','var(--ink)',600)});
   return out+xLabels(keys,P,bw,H);
 });
@@ -1352,7 +1353,7 @@ initInfo();
 /* ---------- ritten-weergave ---------- */
 const wdag=ds=>{const[y,m,d]=ds.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'})};
 let delAsk=null;
-function tripHtml(x,del){const c=x.naarCat,tags=[x.soort!=='Zakelijk'?'privé (SLA)':'',x.best?'andere gebruiker':'',x.e.correcties&&x.e.correcties.length?'gecorrigeerd':''].filter(Boolean);
+function tripHtml(x,del){const c=x.naarCat,tags=[x.soort!=='Zakelijk'?x.soort.toLowerCase():'',x.best?'andere gebruiker':'',x.e.correcties&&x.e.correcties.length?'gecorrigeerd':''].filter(Boolean);
   const ef=x.e.seg&&x.e.seg.drop?Math.round(x.e.seg.km/x.e.seg.drop*100)+'% rendement':'';
   const main=`<button class="trip" type="button" data-trip="${esc(x.e.id)}"><div class="tt">${esc(x.van||'onbekend')}<span class="ar">→</span>${esc(x.naar||'onbekend')}${c?catTag(c):''}${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
     <div class="meta">${esc(wdag(x.e.datum))}${x.e.tijd?' '+esc(x.e.tijd):''} · ${esc(fmt(x.p.stand))} → ${esc(fmt(x.e.stand))}${x.e.project?' · '+esc(x.e.project):''}${x.e.route?' · '+esc(x.e.route):''}${ef?' · '+ef:''}</div>
@@ -1578,7 +1579,8 @@ document.querySelectorAll('.step').forEach(b=>{
 });
 
 /* ---------- ritten, vaste ritten, filters, auto ---------- */
-function ritten(s){const r=[];let p=null;for(const e of s){if(e.geschat)continue;if(p&&e.stand>p.stand){const vl=e.van||p.loc;r.push({e,p,vl,km:e.stand-p.stand,van:vl&&vl.naam||'',naar:e.loc&&e.loc.naam||'',vanCat:catOf(vl),naarCat:catOf(e.loc),soort:e.sd?'Privé (SLA)':'Zakelijk',best:e.ander?(e.bestuurder||'andere gebruiker'):''})}p=e}return r}
+function ritSoort(vl,loc,e){if(e.sd)return'Privé (SLA)';const a=catOf(vl),b=catOf(loc);return(a==='Thuis'&&b==='Werk')||(a==='Werk'&&b==='Thuis')?'Woon-werk':'Zakelijk'}
+function ritten(s){const r=[];let p=null;for(const e of s){if(e.geschat)continue;if(p&&e.stand>p.stand){const vl=e.van||p.loc;r.push({e,p,vl,km:e.stand-p.stand,van:vl&&vl.naam||'',naar:e.loc&&e.loc.naam||'',vanCat:catOf(vl),naarCat:catOf(e.loc),soort:ritSoort(vl,e.loc,e),best:e.ander?(e.bestuurder||'andere gebruiker'):''})}p=e}return r}
 let tsFor=null,tsMap=null;
 function tripStats(){
   if(tsFor===entries)return tsMap;tsFor=entries;tsMap={};
@@ -2151,14 +2153,14 @@ async function buildExcel(per){
   [H1,H2].forEach((h,i)=>{const row=ws.getRow(7+i);h.forEach((v,j)=>{const c=row.getCell(j+1);c.value=v;c.font=f8;c.alignment={horizontal:'center',vertical:'middle'};c.border={left:thin,right:thin,top:i===0?thin:undefined,bottom:i===1?thin:undefined}})});
   ws.mergeCells('B7:C7');ws.mergeCells('D7:E7');ws.mergeCells('B8:C8');ws.mergeCells('D8:E8');
   let r=10;
-  for(const x of R){const row=ws.getRow(r),auto_=/\(normale route\)\s*$/.test(x.e.route||''),priv=x.soort!=='Zakelijk';
+  for(const x of R){const row=ws.getRow(r),auto_=/\(normale route\)\s*$/.test(x.e.route||''),priv=x.soort==='Privé (SLA)';
     const vals=[xd(x.e.datum),x.van||'','',x.naar||'','',auto_?'':(x.e.route||''),x.p.stand,{formula:`G${r}+K${r}+L${r}`,result:x.e.stand},priv?'SLA':'',x.e.project||'',x.km,null];
     vals.forEach((v,j)=>{const c=row.getCell(j+1);c.value=v;c.font=f11;c.border=box});
     row.getCell(1).numFmt='d-mmm';ws.mergeCells(`B${r}:C${r}`);ws.mergeCells(`D${r}:E${r}`);r++}
   const tr=ws.getRow(r+1);tr.getCell(6).value='Totaal';tr.getCell(6).alignment={horizontal:'right'};
   tr.getCell(11).value={formula:`SUM(K10:K${Math.max(10,r-1)})`,result:R.reduce((a,x)=>a+x.km,0)};tr.getCell(12).value={formula:`SUM(L10:L${Math.max(10,r-1)})`,result:0};
   [6,11,12].forEach(i=>{tr.getCell(i).font={...f11,bold:true}});[11,12].forEach(i=>tr.getCell(i).border=box);
-  const sla=R.filter(x=>x.soort!=='Zakelijk').reduce((a,x)=>a+x.km,0);
+  const sla=R.filter(x=>x.soort==='Privé (SLA)').reduce((a,x)=>a+x.km,0);
   if(sla){const sr=ws.getRow(r+2);sr.getCell(6).value='waarvan SLA (Z/P = SLA)';sr.getCell(6).alignment={horizontal:'right'};sr.getCell(11).value=sla;sr.getCell(6).font=f11;sr.getCell(11).font=f11}
   // Locaties
   const wl=wb.addWorksheet('Locaties');wl.columns=[{width:5},{width:46},{width:14},{width:46}];
@@ -2182,7 +2184,7 @@ async function buildExcel(per){
     ...S.map(e=>{const x=R.find(t=>t.e.id===e.id);return[e.datum,e.tijd||'',e.stand,e.diff??'',x?x.van:'',e.loc&&e.loc.naam||'',num(e.startRadius)??'',num(e.radius)??'',e.seg&&e.seg.drop?Math.round(e.seg.km/e.seg.drop*100):'',num(e.temp)??'',e.laden?'onderweg':e.ladenVoor?'voor vertrek':'',e.weg||'',e.sd?'ja':'',e.ander?(e.bestuurder||'ja'):'',e.project||'',e.route||'',e.omschrijving||'',checks(e,entries).filter(c=>c.k!=='i').map(c=>c.t).join(' '),(e.correcties||[]).map(c=>c.op+': '+c.wijz.map(w=>w.veld+' '+fv(w.van)+' naar '+fv(w.naar)).join(', ')+(c.reden?' ('+c.reden+')':'')).join('; ')]})],
     [12,7,14,11,24,24,17,18,13,15,12,11,10,15,12,34,28,50,50],[0]);
   const pm=perMonth(s);
-  tbl('Per maand',[['Maand','Km gereden','Waarvan zakelijk','Waarvan privé (SLA)','Rendement (%)','Gem. buitentemp. (°C)','Laadmomenten'],...Object.keys(pm).sort().filter(k=>!per||k.startsWith(per.slice(0,4))&&(per.length===4||k===per)).map(k=>{const q=pm[k],t=SO.reduce((a,so)=>a+(q[so]||0),0);return[mlab(k,1),t,t-(q.sd||0),q.sd||0,q.drop?Math.round(q.km/q.drop*100):'',q.tk?Math.round(q.ts/q.tk*10)/10:'',q.nl]})],[16,12,16,19,14,20,14]);
+  tbl('Per maand',[['Maand','Km gereden','Waarvan zakelijk','Waarvan woon-werk','Waarvan privé (SLA)','Rendement (%)','Gem. buitentemp. (°C)','Laadmomenten'],...Object.keys(pm).sort().filter(k=>!per||k.startsWith(per.slice(0,4))&&(per.length===4||k===per)).map(k=>{const q=pm[k],t=SO.reduce((a,so)=>a+(q[so]||0),0);return[mlab(k,1),t,q.Zakelijk||0,q['Woon-werk']||0,q['Privé']||0,q.drop?Math.round(q.km/q.drop*100):'',q.tk?Math.round(q.ts/q.tk*10)/10:'',q.nl]})],[16,12,16,17,19,14,20,14]);
   tbl('Accu',[['Datum','Actieradius na laden (km)','Fabriek (km)','Huidig maximum (km)','% van fabriek'],...fullPoints(s).map(q=>[q.e.datum,Math.round(q.v),fab||'',maxr||'',fab?Math.round(q.v/fab*100):''])],[12,24,12,20,14],[0]);
   if(onderhoud.length){const ls=s[s.length-1];tbl('Onderhoud',[['Onderhoud','Uiterlijk op','Bij stand (km)','Elke … km','Elke … maanden','Status'],...onderhoud.map(o=>[o.naam,o.datum||'',o.km||'',o.elkeKm||'',o.elkeMnd||'',dueInfo(o,ls&&ls.stand).txt])],[22,12,14,10,14,40])}
   return await wb.xlsx.writeBuffer();
