@@ -300,9 +300,9 @@ a.btn{text-decoration:none}
       <div class="fig" id="g11" style=height:240px><svg role="img" aria-label="Kilometers per projectnummer"></svg></div>
     </div>
     <div class="gcard" id="c_g12">
-      <div class="gh"><div><h3>Wanneer rijd je</h3><p class="gsub">Per weekdag en tijdstip van aankomst, laatste 12 maanden</p></div><div class="kpi" id="k_g12"></div></div>
-      <div class="lg"><span><i style="background:var(--blue)"></i>Ochtend</span><span><i style="background:var(--acc)"></i>Middag</span><span><i style="background:var(--cold)"></i>Avond</span></div>
-      <div class="fig" id="g12" style=height:250px><svg role="img" aria-label="Kilometers per weekdag en tijdstip"></svg></div>
+      <div class="gh"><div><h3>Wanneer rijd je</h3><p class="gsub">Gereden km per uur van aankomst, laatste 12 maanden</p></div><div class="kpi" id="k_g12"></div></div>
+      <div class="lg"><span><i style="background:var(--blue)"></i>Werkdagen</span><span><i style="background:var(--acc)"></i>Weekend</span></div>
+      <div class="fig" id="g12" style=height:250px><svg role="img" aria-label="Gereden kilometers per uur van de dag"></svg></div>
     </div>
    </div>
    <div data-gc="verbruik" hidden>
@@ -757,20 +757,19 @@ fig('#g11',(W,H)=>{
   return hbars(W,H,items,'km','#g11')??empty(W,H,'Nog geen ritten met een projectnummer');
 });
 fig('#g12',(W,H)=>{
-  const D=['ma','di','wo','do','vr','za','zo'],DL=['maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag','zondag'],B=[['och','Ochtend (tot 12:00)',0,12,'var(--blue)'],['mid','Middag (12–17)',12,17,'var(--acc)'],['av','Avond (na 17:00)',17,24,'var(--cold)']];
   const R=R12();if(!R.length)return empty(W,H,'Nog geen ritten');
-  const m=D.map(()=>({och:0,mid:0,av:0})),dagen=D.map(()=>new Set());
-  for(const x of R){const[y,mo,d]=x.e.datum.split('-').map(Number),wd=(new Date(y,mo-1,d).getDay()+6)%7,h=+((x.e.tijd||'12').slice(0,2)),b=B.find(q=>h>=q[2]&&h<q[3]);m[wd][b[0]]+=x.km;dagen[wd].add(x.e.datum)}
-  // gemiddeld per rijdag maakt dagen eerlijk vergelijkbaar
-  const tot=i=>B.reduce((a,b)=>a+m[i][b[0]],0),avg=i=>dagen[i].size?tot(i)/dagen[i].size:0;
-  const P={l:44,r:6,t:20,b:26},iw=W-P.l-P.r,ih=H-P.t-P.b,tk=ticks(Math.max(...D.map((_,i)=>tot(i)))),bw=iw/7,g=Math.min(18,bw*.3);
-  let out=grid(W,H,P,tk,v=>fmt(v));
-  D.forEach((dn,i)=>{let y=P.t+ih;const x=P.l+bw*i+g/2,w=bw-g;
-    for(const b of B){const v=m[i][b[0]];if(!v)continue;const h=ih*v/tk.top;y-=h;out+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${b[4]}"><title>${esc(DL[i]+' · '+b[1]+': '+fmt(v)+' km')}</title></rect>`}
-    if(tot(i)&&bw>=30)out+=T(x+w/2,y-5,fmt(tot(i)),'middle','var(--ink)',600);
-    out+=T(P.l+bw*(i+.5),H-P.b+16,dn,'middle',i>4?'var(--mut)':'var(--ink)',600)});
-  const bd=D.map((_,i)=>tot(i)).reduce((a,v,i,arr)=>v>arr[a]?i:a,0);
-  kpi('g12',`${DL[bd]}<small>meeste km · gem. ${fmt(Math.round(avg(bd)))} km per rijdag</small>`);
+  const wd=Array(24).fill(0),we=Array(24).fill(0);
+  for(const x of R){const[y,mo,d]=x.e.datum.split('-').map(Number),dw=new Date(y,mo-1,d).getDay(),h=+((x.e.tijd||'12').slice(0,2));(dw===0||dw===6?we:wd)[h]+=x.km}
+  const tot=h=>wd[h]+we[h],used=[...Array(24).keys()].filter(h=>tot(h));
+  const h0=Math.min(6,...used),h1=Math.max(21,...used),H_=[];for(let h=h0;h<=h1;h++)H_.push(h);
+  const P={l:44,r:6,t:14,b:26},iw=W-P.l-P.r,ih=H-P.t-P.b,tk=ticks(Math.max(...H_.map(tot))),bw=iw/H_.length,g=Math.max(1,Math.min(6,bw*.2));
+  let out=grid(W,H,P,tk,v=>fmt(v));const step=bw<22?3:bw<34?2:1;
+  H_.forEach((h,i)=>{const x=P.l+bw*i+g/2,w=bw-g;let y=P.t+ih;
+    for(const[v,c,l]of[[wd[h],'var(--blue)','werkdagen'],[we[h],'var(--acc)','weekend']]){if(!v)continue;const hh=ih*v/tk.top;y-=hh;
+      out+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}" rx="2" fill="${c}"><title>${esc(String(h).padStart(2,'0')+':00–'+String(h+1).padStart(2,'0')+':00 · '+l+': '+fmt(v)+' km')}</title></rect>`}
+    if(h%step===0)out+=T(P.l+bw*(i+.5),H-P.b+16,String(h).padStart(2,'0')+'u','middle')});
+  const bh=H_.reduce((a,h)=>tot(h)>tot(a)?h:a,H_[0]);
+  kpi('g12',`${String(bh).padStart(2,'0')}–${String(bh+1).padStart(2,'0')} uur<small>meeste km bij aankomst</small>`);
   return out;
 });
 fig('#g13',(W,H)=>{
