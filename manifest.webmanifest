@@ -9,6 +9,45 @@
  "background_color": "#173370",
  "theme_color": "#173370",
  "lang": "nl",
+ "shortcuts": [
+  {
+   "name": "Rit invoeren",
+   "short_name": "Rit",
+   "url": "./?rit",
+   "icons": [
+    {
+     "src": "icons/icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "Foto van de teller",
+   "short_name": "Foto",
+   "url": "./?foto",
+   "icons": [
+    {
+     "src": "icons/icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  }
+ ],
+ "share_target": {
+  "action": "./share",
+  "method": "POST",
+  "enctype": "multipart/form-data",
+  "params": {
+   "files": [
+    {
+     "name": "foto",
+     "accept": [
+      "image/*"
+     ]
+    }
+   ]
+  }
+ },
  "icons": [
   {
    "src": "icons/icon-192.png",

@@ -1,5 +1,5 @@
 /* Service worker: app offline beschikbaar maken en foto's uit IndexedDB tonen. */
-const VERSIE = 'km-20261204103930';
+const VERSIE = 'km-20261204105221';
 const BESTANDEN = [
   './', './index.html', './local.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png',
@@ -31,6 +31,21 @@ function foto(id) {
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
+  if (url.origin === location.origin && e.request.method === 'POST' && url.pathname.endsWith('/share')) {
+    e.respondWith((async () => {
+      try {
+        const fd = await e.request.formData(), f = fd.get('foto');
+        if (f) await new Promise(ok => {
+          const r = indexedDB.open('km-fotos', 1);
+          r.onupgradeneeded = () => r.result.createObjectStore('blobs');
+          r.onerror = () => ok();
+          r.onsuccess = () => { const tx = r.result.transaction('blobs', 'readwrite'); tx.objectStore('blobs').put(f, '__gedeeld'); tx.oncomplete = () => ok(); tx.onerror = () => ok(); };
+        });
+      } catch (err) {}
+      return Response.redirect(new URL('./?gedeeld', location.href).href, 303);
+    })());
+    return;
+  }
   if (url.origin !== location.origin || e.request.method !== 'GET') return; // API's gaan gewoon naar internet
   const m = url.pathname.match(/\/_blob\/([^/]+)$/);
   if (m) {

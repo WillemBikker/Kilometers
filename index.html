@@ -190,6 +190,7 @@ a.btn{text-decoration:none}
 .stepper{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:8px;align-items:stretch}
 .stepper .bigin{text-align:center}
 .btn.step{padding:0;font:900 28px/1 "Maven Pro",sans-serif;color:var(--blue);min-height:56px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 60%,transparent)}50%{box-shadow:0 0 0 8px transparent}}.pulse{animation:pulse 1.2s 4;border-color:var(--acc)!important}
 .more{margin:0 0 12px}.det{border:1px solid var(--line);border-radius:12px;padding:4px 12px}.det[open]{padding-bottom:8px}.det summary{justify-content:space-between;gap:10px}.det summary small{font-weight:400;color:var(--mut);font-size:12px;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.more summary{cursor:pointer;color:var(--mut);font-size:14px;font-weight:700;min-height:32px;display:flex;align-items:center}
 .more[open] summary{margin-bottom:4px}
 #plekQ .sug{margin:0 0 14px;border-color:var(--acc)}#plekQ .sug p{margin-bottom:10px}#plekQ .f{margin-bottom:10px}.sug .acts{display:flex;gap:10px;flex-wrap:wrap}
@@ -1518,6 +1519,30 @@ async function rijCheck(){
 }
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-rij]');if(!b)return;const box=$('#rijCard');
   if(b.dataset.rij==='nee')localStorage.setItem('km-rijnee',box.dataset.key||'');box.innerHTML='';if(b.dataset.rij==='ja')$('#startKm').click()});
+/* ---------- lokaal: snelkoppelingen, gedeelde foto, later aanvullen ---------- */
+if(LOCAL){setTimeout(async()=>{const q=new URLSearchParams(location.search);if(!q.has('rit')&&!q.has('foto')&&!q.has('gedeeld'))return;
+  history.replaceState(null,'',location.pathname+location.hash);
+  if(q.has('gedeeld')){const b=window.KM_gedeeld&&await window.KM_gedeeld();if(b){onPhoto({target:{files:[b],value:''}});return}}
+  $('#startKm').click();if(q.has('foto'))setTimeout(()=>{const l=$('#photoAdd label');if(l)l.classList.add('pulse')},200)},400)}
+let catchBusy=false;
+async function catchUp(){
+  if(!LOCAL||catchBusy||!navigator.onLine||!store)return;catchBusy=true;
+  try{
+    const grens=new Date(Date.now()-88*864e5).toISOString().slice(0,10);
+    for(const e of entries.filter(x=>x.tempTodo)){
+      if(e.datum<grens){await store.put({...e,tempTodo:false});continue}
+      const pl=e.loc&&e.loc.plekId&&plekBy(e.loc.plekId),c=hasLoc(e.loc)?e.loc:pl&&hasLoc(pl)?pl:(plekken||[]).find(p=>hasLoc(p)&&p.categorie==='Werk')||{lat:51.83,lon:4.98};
+      try{const j=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&timezone=Europe%2FAmsterdam&hourly=temperature_2m&start_date=${e.datum}&end_date=${e.datum}`)).json();
+        const t=j&&j.hourly&&j.hourly.temperature_2m&&j.hourly.temperature_2m[+(e.tijd||'12').slice(0,2)];
+        const cur=entries.find(x=>x.id===e.id);if(cur&&num(cur.temp)==null&&t!=null)await store.put({...cur,temp:Math.round(t*10)/10,tempTodo:false});else if(cur)await store.put({...cur,tempTodo:false})}catch(err){break}}
+    if(mcpNs)for(const e of entries.filter(x=>x.agTodo)){
+      if(e.datum<grens){await store.put({...e,agTodo:false});continue}
+      const r=await agendaFor(e.datum);if(r.err)break;
+      const pm=projPlekMap(),pid=e.loc&&e.loc.plekId,P=[...new Set(r.events.map(ev=>evMatches(ev,pm)).filter(m=>pid&&m.plekken.some(p=>p.id===pid)).flatMap(m=>m.projs))];
+      const cur=entries.find(x=>x.id===e.id);if(!cur)continue;await store.put({...cur,agTodo:false,...(P.length===1&&!cur.project?{project:P[0]}:{})})}
+  }finally{catchBusy=false}
+}
+if(LOCAL){addEventListener('online',()=>setTimeout(catchUp,2000));setTimeout(catchUp,5000)}
 if(LOCAL){document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(rijCheck,800)});setTimeout(rijCheck,2500)}
 function showField(id){const el=$('#'+id),dt=el&&el.closest('details');if(dt&&!dt.open)dt.open=true}
 function placeSd(d){const l=$('#sdLab');(sdAan||(d&&d.sd)?$('#sdSlot'):$('#sdHome')).appendChild(l)}
@@ -1628,7 +1653,7 @@ $('#save').onclick=async()=>{
   const d=draft,b=$('#save');b.disabled=true;b.textContent='Opslaan…';
   try{
     if(d.blob&&assets){try{const r=await assets.upload(d.blob);d.fotoId=r.id}catch(e){}}
-    const rec={id:d.id||('s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),datum:d.datum,stand:d.stand,soort:d.soort,omschrijving:d.omschrijving||'',fotoId:d.fotoId||null,ai:d.ai||null,akkoord:d.akkoord||[],t:d.t||Date.now(),route:d.route||'',fotoTijd:d.fotoTijd||null,tijd:d.tijd||'',radius:num(d.radius),startRadius:num(d.startRadius),temp:num(d.temp),accu:num(d.accu),laden:!!d.laden,ladenVoor:!!d.ladenVoor&&!d.laden,sd:!!d.sd,ander:!!d.ander,project:d.project||'',bestuurder:d.ander?(d.bestuurder||''):'',weg:d.weg||'',van:d.van?{naam:d.van.naam,plekId:d.van.plekId||null,lat:hasLoc(d.van)?d.van.lat:null,lon:hasLoc(d.van)?d.van.lon:null,bron:d.van.bron||null,exact:!!d.van.exact}:null,
+    const rec={id:d.id||('s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),datum:d.datum,stand:d.stand,soort:d.soort,omschrijving:d.omschrijving||'',fotoId:d.fotoId||null,ai:d.ai||null,akkoord:d.akkoord||[],t:d.t||Date.now(),route:d.route||'',fotoTijd:d.fotoTijd||null,tijd:d.tijd||'',radius:num(d.radius),startRadius:num(d.startRadius),temp:num(d.temp),accu:num(d.accu),laden:!!d.laden,ladenVoor:!!d.ladenVoor&&!d.laden,sd:!!d.sd,ander:!!d.ander,project:d.project||'',...(LOCAL&&num(d.temp)==null&&localStorage.getItem('km-temp')!=='uit'&&!d.id?{tempTodo:true}:{}),...(LOCAL&&!d.project&&!d.id&&window.KM_ms&&window.KM_ms.config().client?{agTodo:true}:{}),bestuurder:d.ander?(d.bestuurder||''):'',weg:d.weg||'',van:d.van?{naam:d.van.naam,plekId:d.van.plekId||null,lat:hasLoc(d.van)?d.van.lat:null,lon:hasLoc(d.van)?d.van.lon:null,bron:d.van.bron||null,exact:!!d.van.exact}:null,
       loc:d.loc&&(hasLoc(d.loc)||d.loc.naam)?{naam:d.loc.naam||'',lat:hasLoc(d.loc)?d.loc.lat:null,lon:hasLoc(d.loc)?d.loc.lon:null,bron:d.loc.bron||null,plekId:d.loc.plekId||null,exact:!!d.loc.exact}:null};
     {const o=d.id&&entries.find(x=>x.id===d.id),df=corrDiffs({...rec,id:d.id});rec.correcties=[...((o&&o.correcties)||[])];
       if(o&&df.length)rec.correcties.push({op:fdate(today())+' '+nowTime(),wijz:df,reden:d.reden||''})}

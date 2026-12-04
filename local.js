@@ -23,6 +23,15 @@
       r.onerror = function(){ no(r.error); };
     });
   }
+  window.KM_gedeeld = function(){
+    return idb().then(function(db){
+      return new Promise(function(ok){
+        var tx = db.transaction('blobs', 'readwrite'), st = tx.objectStore('blobs'), g = st.get('__gedeeld');
+        g.onsuccess = function(){ var b = g.result || null; if (b) st.delete('__gedeeld'); tx.oncomplete = function(){ ok(b); }; };
+        g.onerror = function(){ ok(null); };
+      });
+    }).catch(function(){ return null; });
+  };
   var assets = {
     upload: function(blob){
       var id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
