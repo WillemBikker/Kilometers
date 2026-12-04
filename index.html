@@ -1359,7 +1359,7 @@ initInfo();
 /* ---------- ritten-weergave ---------- */
 const wdag=ds=>{const[y,m,d]=ds.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'})};
 let delAsk=null;
-function tripHtml(x,del){const c=x.naarCat,tags=[x.soort!=='Zakelijk'?x.soort.toLowerCase():'',x.best?'andere gebruiker':'',x.e.correcties&&x.e.correcties.length?'gecorrigeerd':''].filter(Boolean);
+function tripHtml(x,del){const c=x.naarCat,tags=[x.soort!=='Zakelijk'?x.soort.toLowerCase():'',x.e.kmGeschat?'km geschat':'',x.best?'andere gebruiker':'',x.e.correcties&&x.e.correcties.length?'gecorrigeerd':''].filter(Boolean);
   const ef=x.e.seg&&x.e.seg.drop?Math.round(x.e.seg.km/x.e.seg.drop*100)+'% rendement':'';
   const main=`<button class="trip" type="button" data-trip="${esc(x.e.id)}"><div class="tt">${esc(x.van||'onbekend')}<span class="ar">→</span>${esc(x.naar||'onbekend')}${c?catTag(c):''}${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
     <div class="meta">${esc(wdag(x.e.datum))}${x.e.tijd?' '+esc(x.e.tijd):''} · ${esc(fmt(x.p.stand))} → ${esc(fmt(x.e.stand))}${x.e.project?' · '+esc(x.e.project):''}${x.e.route?' · '+esc(x.e.route):''}${ef?' · '+ef:''}</div>
@@ -2203,7 +2203,7 @@ async function buildExcel(per){
   ws.mergeCells('B7:C7');ws.mergeCells('D7:E7');ws.mergeCells('B8:C8');ws.mergeCells('D8:E8');
   let r=10;
   for(const x of R){const row=ws.getRow(r),auto_=/\(normale route\)\s*$/.test(x.e.route||''),priv=x.soort==='Privé (SLA)';
-    const vals=[xd(x.e.datum),x.van||'','',x.naar||'','',auto_?'':(x.e.route||''),x.p.stand,{formula:`G${r}+K${r}+L${r}`,result:x.e.stand},priv?'SLA':'',x.e.project||'',x.km,null];
+    const vals=[xd(x.e.datum),x.van||'','',x.naar||'','',[auto_?'':(x.e.route||''),x.e.kmGeschat?'km geschat':''].filter(Boolean).join(' · '),x.p.stand,{formula:`G${r}+K${r}+L${r}`,result:x.e.stand},priv?'SLA':'',x.e.project||'',x.km,null];
     vals.forEach((v,j)=>{const c=row.getCell(j+1);c.value=v;c.font=f11;c.border=box});
     row.getCell(1).numFmt='d-mmm';ws.mergeCells(`B${r}:C${r}`);ws.mergeCells(`D${r}:E${r}`);r++}
   const tr=ws.getRow(r+1);tr.getCell(6).value='Totaal';tr.getCell(6).alignment={horizontal:'right'};
@@ -2290,6 +2290,12 @@ async function bakSave(stil){const data=new TextEncoder().encode(JSON.stringify(
 $('#bakSave').addEventListener('click',async()=>{try{const fn=await bakSave();$('#bakMsg').textContent='Back-up opgeslagen: '+fn}catch(e){$('#bakMsg').textContent=e?.code==='declined'?'Opslaan geannuleerd.':'Opslaan lukte niet ('+(e?.code||e?.message||'fout')+').'}});
 $('#bakFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;let b;
   try{b=JSON.parse(await f.text());if(!b||b.app!=='kilometerregistratie'||!Array.isArray(b.entries))throw 0}catch(e){$('#bakMsg').textContent='Dit is geen back-upbestand van deze app.';return}
+  if(b.type==='aanvulling'){const[lo,hi]=b.tussen||[],A=entries.find(x=>x.stand===lo&&!x.geschat),B=entries.find(x=>x.stand===hi&&!x.geschat);
+    if(!A||!B){$('#bakMsg').textContent=`Dit bestand hoort tussen de standen ${fmt(lo)} en ${fmt(hi)}, maar die staan niet allebei in de app. Importeer eerst je oude kilometerbon.`;return}
+    const ids=new Set(b.entries.map(x=>x.id)),tussen=entries.filter(x=>x.stand>lo&&x.stand<hi&&!ids.has(x.id));
+    const ok=await new Promise(res=>askDialog('Ritten aanvullen?',`${b.entries.length} standen (${Math.round(b.entries.length/2)} werkdagen) tussen ${fmt(lo)} op ${fdate(A.datum)} en ${fmt(hi)} op ${fdate(B.datum)}. De kilometers zijn geschat en krijgen het label "km geschat" in de app en de Excel.${tussen.length?` Let op: er staan al ${tussen.length} standen in die periode; die blijven staan.`:''}`,[{label:'Annuleren',fn:()=>res('nee')},{label:'Toevoegen',primary:true,fn:()=>res('ja')}]));
+    if(ok!=='ja')return;if(store.putMany)await store.putMany(b.entries);else for(const e of b.entries)await store.put(e);
+    $('#bakMsg').textContent=`${b.entries.length} geschatte standen toegevoegd. Bekijk ze bij Ritten en pas aan wat niet klopt.`;return}
   const ok=await new Promise(res=>askDialog('Back-up terugzetten?',`Het bestand van ${b.gemaakt?fdate(b.gemaakt.slice(0,10)):'onbekende datum'} bevat ${b.entries.length} standen. Wat nu in de app staat (${entries.length} standen) wordt vervangen.`,[{label:'Annuleren',fn:()=>res('nee')},{label:'Terugzetten',primary:true,fn:()=>res('ja')}]));
   if(ok!=='ja')return;$('#bakMsg').textContent='Bezig met terugzetten…';
   try{const old=entries.map(x=>x.id),nw=new Set(b.entries.map(x=>x.id));for(const id of old)if(!nw.has(id))await store.remove(id);for(const e of b.entries)await store.put(e);
