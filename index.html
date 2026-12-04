@@ -404,6 +404,16 @@ a.btn{text-decoration:none}
       <div class="f" style="max-width:520px"><label for="apiKey">Anthropic API-sleutel <span class="opt">optioneel</span></label><input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…"></div>
       <div class="acts"><button class="btn small" type="button" id="apiTest">Sleutel testen</button></div><p class="note" id="apiMsg"></p>
       <p class="note uitleg">Met een eigen sleutel leest de app de kilometerstand, actieradius en temperatuur van een foto. Je betaalt per foto een fractie van een cent aan Anthropic. Maak een sleutel op console.anthropic.com. De sleutel blijft alleen op deze telefoon en staat niet in de back-up.</p>
+      <h3 class="ch">Outlook-agenda</h3>
+      <div class="two" style="max-width:520px">
+        <div class="f"><label for="msClient">Application (client) ID</label><input id="msClient" autocomplete="off" placeholder="xxxxxxxx-xxxx-…"></div>
+        <div class="f"><label for="msTenant">Directory (tenant) ID</label><input id="msTenant" autocomplete="off" placeholder="xxxxxxxx-xxxx-…"></div>
+      </div>
+      <div class="acts"><button class="btn pri small" type="button" id="msGo">Verbinden met Outlook</button><button class="btn small hide" type="button" id="msOff">Ontkoppelen</button></div>
+      <p class="note" id="msMsg"></p>
+      <p class="note" style="margin:0">Redirect-URI voor de registratie: <code id="msRedir" style="user-select:all;word-break:break-all"></code></p>
+      <p class="note uitleg">Hiermee leest de app je agenda om bestemmingen en projectnummers voor te stellen, net als in de versie op claude.ai. Vul de twee ID's in van de app-registratie in Microsoft Entra (portal.azure.com → App registrations). De app leest alleen; hij verandert niets in je agenda. De koppeling blijft alleen op deze telefoon.</p>
+      <h3 class="ch">Weer</h3>
       <label class="chk"><input type="checkbox" id="tempOn" checked> Buitentemperatuur automatisch invullen</label>
       <p class="note uitleg">Haalt bij een nieuwe rit de temperatuur op je locatie op bij Open-Meteo (gratis, zonder account).</p>
     </div>
@@ -1741,8 +1751,8 @@ async function fillAgenda(d){
   const box=$('#agBox');if(!box)return;if(!mcpNs){box.innerHTML='';return}
   box.innerHTML='<p class="note" style="margin:0 0 10px"><span class="spin"></span>Agenda bekijken…</p>';
   const r=await agendaRange(d);if(draft!==d||d.plekStap!=='kies'||!$('#agBox'))return;
-  if(r.err){const m={needs_reauth:'Je Outlook-koppeling moet opnieuw worden verbonden (claude.ai → Instellingen → Connectors).',server_not_connected:'Voeg Microsoft 365 toe bij claude.ai → Instellingen → Connectors om je agenda te gebruiken.',not_in_manifest:'Agenda niet gebruikt: je hebt geen toestemming gegeven.',approval_required:'De app heeft je toestemming nodig om je agenda te lezen.',none:''};
-    $('#agBox').innerHTML=m[r.err]===''?'':`<p class="note" style="margin:0 0 10px">${esc(m[r.err]||'Je agenda is nu niet bereikbaar.')}</p>`;return}
+  if(r.err){const m={ms_login:'Outlook moet opnieuw verbonden worden: tik hieronder op Verbinden.',ms_fout:'Je Outlook-agenda is nu niet bereikbaar.',needs_reauth:'Je Outlook-koppeling moet opnieuw worden verbonden (claude.ai → Instellingen → Connectors).',server_not_connected:'Voeg Microsoft 365 toe bij claude.ai → Instellingen → Connectors om je agenda te gebruiken.',not_in_manifest:'Agenda niet gebruikt: je hebt geen toestemming gegeven.',approval_required:'De app heeft je toestemming nodig om je agenda te lezen.',none:''};
+    $('#agBox').innerHTML=m[r.err]===''?'':`<p class="note" style="margin:0 0 10px">${esc(m[r.err]||'Je agenda is nu niet bereikbaar.')}${r.err==='ms_login'?' <button class="btn small" type="button" id="msRe">Verbinden</button>':''}</p>`;const mr=$('#msRe');if(mr)mr.onclick=()=>{const c=window.KM_ms.config();window.KM_ms.login(c.client,c.tenant)};return}
   const pm=projPlekMap(),M=r.events.map(ev=>evMatches(ev,pm)),rows=[],seen=new Set();
   for(const m of M)for(const p of m.plekken){const k=p.id+'|'+m.t;if(seen.has(k))continue;seen.add(k);rows.push({m,p})}
   const loose=M.filter(m=>!m.plekken.length&&m.ev.location&&!/^https?:/i.test(m.ev.location)&&!/spreekkamer|teams|meet|zoom|vergader/i.test(m.ev.location));
@@ -1880,6 +1890,11 @@ $('#bakFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev
 if(LOCAL){setTimeout(()=>{if(plekken)geoPlekken()},2500);$('#localSet').classList.remove('hide');$('#apiKey').value=localStorage.getItem('km-key')||'';$('#tempOn').checked=localStorage.getItem('km-temp')!=='uit';
   $('#apiKey').addEventListener('change',()=>{localStorage.setItem('km-key',$('#apiKey').value.trim());window.KM_resetSample&&window.KM_resetSample()});
   $('#tempOn').addEventListener('change',()=>localStorage.setItem('km-temp',$('#tempOn').checked?'aan':'uit'));
+  const ms=window.KM_ms;if(ms){const c=ms.config();$('#msClient').value=c.client;$('#msTenant').value=c.tenant==='organizations'?'':c.tenant;$('#msRedir').textContent=c.redirect;
+    const st=()=>{const k=ms.status();$('#msMsg').textContent=k.fout?'Verbinden lukte niet: '+k.fout:k.verbonden?'Verbonden'+(k.naam?' als '+k.naam:'')+'.':c.client?'Nog niet verbonden.':'';$('#msOff').classList.toggle('hide',!k.verbonden);$('#msGo').textContent=k.verbonden?'Opnieuw verbinden':'Verbinden met Outlook'};st();
+    (ms.klaar||Promise.resolve()).then(()=>{st();if(sessionStorage.getItem('km-ms-terug')){sessionStorage.removeItem('km-ms-terug');location.hash='instellingen';setTimeout(()=>$('#msGo').scrollIntoView({block:'center'}),300)}});
+    $('#msGo').addEventListener('click',()=>{const cl=$('#msClient').value.trim(),tn=$('#msTenant').value.trim();if(!/^[0-9a-f-]{36}$/i.test(cl)){$('#msMsg').textContent='Vul een geldig client ID in (36 tekens).';return}ms.login(cl,tn||'organizations')});
+    $('#msOff').addEventListener('click',()=>{ms.logout();st()})}
   $('#apiTest').addEventListener('click',async()=>{const m=$('#apiMsg');m.textContent='Testen…';try{await window.KM_testKey($('#apiKey').value.trim());m.textContent='De sleutel werkt.'}catch(e){m.textContent='Dat lukte niet: '+(e&&e.message||e)}})}
 function showMode(t){const m=$('#mode');m.textContent=t;m.classList.remove('hide')}
 render();showTab();
