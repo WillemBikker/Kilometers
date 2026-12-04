@@ -666,8 +666,8 @@ function withDiffs(){
 }
 const SO=['Zakelijk','Woon-werk','Privé'],SC={Zakelijk:'var(--blue)','Privé':'var(--acc)','Woon-werk':'var(--cold)'},SOL={Zakelijk:'Zakelijk','Woon-werk':'Woon-werk','Privé':'Privé (SLA)'};
 function perMonth(s){
-  const per={},SM={};for(const x of ritten(s))SM[x.e.id]=x.soort==='Privé (SLA)'?'Privé':x.soort;
-  for(const e of s){if(e.diff==null)continue;const k=e.datum.slice(0,7);const q=per[k]=per[k]||{Zakelijk:0,'Privé':0,'Woon-werk':0,km:0,drop:0,km2:0,pct:0,nl:0};
+  const per={},SM={},GAT=new Set();for(const x of ritten(s)){SM[x.e.id]=x.soort==='Privé (SLA)'?'Privé':x.soort;if(x.gat)GAT.add(x.e.id)}
+  for(const e of s){if(e.diff==null||GAT.has(e.id))continue;const k=e.datum.slice(0,7);const q=per[k]=per[k]||{Zakelijk:0,'Privé':0,'Woon-werk':0,km:0,drop:0,km2:0,pct:0,nl:0};
     {const so=SM[e.id]||'Zakelijk';q[so]=(q[so]||0)+e.diff}if(e.sd){q.sd=(q.sd||0)+e.diff;q.sdn=(q.sdn||0)+1}
     if(e.seg){if(e.seg.drop!=null){q.km+=e.seg.km;q.drop+=e.seg.drop}if(e.seg.pct!=null){q.km2+=e.seg.km;q.pct+=e.seg.pct}if(e.seg.temp!=null){q.tk=(q.tk||0)+e.seg.km;q.ts=(q.ts||0)+e.seg.temp*e.seg.km}}if(e.lad)q.nl++}
   return per;
@@ -704,7 +704,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-gcat],[d
 setGcat(gcat);
 const kpi=(id,html,warn)=>{const k=$('#k_'+id);if(k){k.innerHTML=html;k.classList.toggle('warn',!!warn)}};
 const yr=()=>today().slice(0,4),doy=ds=>{const[y,m,d]=ds.split('-').map(Number);return Math.round((new Date(y,m-1,d)-new Date(y,0,1))/864e5)};
-const R12=()=>{const g=new Date();g.setFullYear(g.getFullYear()-1);const gs=g.toISOString().slice(0,10);return ritten(lastS).filter(x=>x.e.datum>=gs)};
+const R12=()=>{const g=new Date();g.setFullYear(g.getFullYear()-1);const gs=g.toISOString().slice(0,10);return ritten(lastS).filter(x=>x.e.datum>=gs&&!x.gat)};
 function cumLines(W,H,series,opt){
   // series: [{pts:[[doy,val]],col,w,dash,fill}] x-as: dagen van het jaar
   const P={l:46,r:12,t:16,b:26},iw=W-P.l-P.r,ih=H-P.t-P.b,max=Math.max(opt.min||1,...series.flatMap(s=>s.pts.map(q=>q[1])));
@@ -719,7 +719,7 @@ function cumLines(W,H,series,opt){
   for(const s of series)if(s.end&&s.pts.length){const q=s.pts[s.pts.length-1];out+=`<circle cx="${X(q[0]).toFixed(1)}" cy="${Y(q[1]).toFixed(1)}" r="4.5" fill="${s.col}" stroke="var(--card)" stroke-width="2"/>`}
   return out;
 }
-function cumOf(list,y){const by={};for(const x of list)if(x.e.datum.startsWith(y))by[doy(x.e.datum)]=(by[doy(x.e.datum)]||0)+x.km;let c=0;const pts=[];Object.keys(by).map(Number).sort((a,b)=>a-b).forEach(d=>{c+=by[d];pts.push([d,c])});return{pts,tot:c}}
+function cumOf(list,y){const by={};for(const x of list)if(!x.gat&&x.e.datum.startsWith(y))by[doy(x.e.datum)]=(by[doy(x.e.datum)]||0)+x.km;let c=0;const pts=[];Object.keys(by).map(Number).sort((a,b)=>a-b).forEach(d=>{c+=by[d];pts.push([d,c])});return{pts,tot:c}}
 function prognose(list,y,tot){const t=doy(today()),first=list.filter(x=>x.e.datum.startsWith(y)).map(x=>doy(x.e.datum)).sort((a,b)=>a-b)[0];if(first==null)return null;const days=Math.max(1,t-first+1);if(days<7)return null;return Math.round(tot+tot/days*(365-t))}
 fig('#g8',(W,H)=>{
   const R=ritten(lastS),y=yr(),ly=String(+y-1),a=cumOf(R,y),b=cumOf(R,ly),t=doy(today());
@@ -1369,10 +1369,10 @@ const rF={maand:'',soort:'',plek:'',sort:'nieuw',rend:'',kmMin:'',kmMax:''};
 const rendOf=x=>x.e.seg&&x.e.seg.drop?x.e.seg.km/x.e.seg.drop:null;
 function samePl(a,b){if(!a||!b)return true;if(a.plekId&&b.plekId)return a.plekId===b.plekId;return String(a.naam||'').trim().toLowerCase()===String(b.naam||'').trim().toLowerCase()}
 let gaps={};
-function findGaps(chron){const g={};for(let i=1;i<chron.length;i++){const A=chron[i-1],B=chron[i];if(B.p.id!==A.e.id)continue;if(B.e.van&&A.e.loc&&!samePl(B.e.van,A.e.loc))g[B.e.id]={A,B}}return g}
+function findGaps(chron){const g={};for(let i=0;i<chron.length;i++){const B=chron[i];if(B.gat){g[B.e.id]={A:{e:B.p,naar:B.p.loc&&B.p.loc.naam||''},B,km:B.km};continue}const A=chron[i-1];if(!A||B.p.id!==A.e.id)continue;if(B.e.van&&A.e.loc&&!samePl(B.e.van,A.e.loc))g[B.e.id]={A,B}}return g}
 function renderGapCards(nGap){
   const box=$('#gapBan'),gl=Object.values(gaps).slice(-3).reverse();box.classList.toggle('hide',!nGap);if(!nGap){box.innerHTML='';return}
-  box.innerHTML=gl.map(({A,B})=>`<div class="sug gapcard"><h3>Mist er een rit?</h3><p style="margin:0 0 4px"><b>${esc(A.naar||'onbekend')}</b> → <b>${esc(B.van||'onbekend')}</b></p>
+  box.innerHTML=gl.map(({A,B,km})=>`<div class="sug gapcard"><h3>${km?'Ritten nog invullen':'Mist er een rit?'}</h3><p style="margin:0 0 4px">${km?`Tussen <b>${esc(fmt(A.e.stand))}</b> en <b>${esc(fmt(B.e.stand))}</b> zit ${esc(fmt(km))} km die nog niet in ritten is verdeeld.`:`<b>${esc(A.naar||'onbekend')}</b> → <b>${esc(B.van||'onbekend')}</b>`}</p>
     <p class="when" style="margin:0 0 10px">Tussen ${esc(fstamp(A.e.datum+' '+(A.e.tijd||'')))} en ${esc(fstamp(B.e.datum+' '+(B.e.tijd||'')))}</p>
     <div class="agsug" data-gid="${esc(B.e.id)}"></div>
     <div class="acts"><button class="btn pri" type="button" data-addgap="${esc(B.e.id)}">+ Rit toevoegen</button>${nGap>gl.length?`<a class="btn" href="#ritten">Alle ${nGap} bij Ritten</a>`:''}</div></div>`).join('');
@@ -1407,7 +1407,7 @@ function renderTrips(){
   const tot=L.reduce((a,x)=>a+x.km,0),act=rF.maand||rF.soort||rF.plek||rF.rend||rF.kmMin||rF.kmMax;
   fltLabels();$('#rCount').textContent=`${L.length}${act?' van '+all.length:''} ${(act?all.length:L.length)===1?'rit':'ritten'} · ${fmt(tot)} km`;
   if(!L.length){$('#rList').innerHTML='<div class="empty">Geen ritten gevonden met deze filters.</div>';return}
-  const gapRow=x=>{const g=gaps[x.e.id];return g?`<div class="gaprow"><span>Hier mist waarschijnlijk een rit: <b>${esc(g.A.naar||'onbekend')}</b> → <b>${esc(g.B.van||'onbekend')}</b></span><button class="btn small pri" type="button" data-addgap="${esc(x.e.id)}">+ Rit toevoegen</button></div>`:''};
+  const gapRow=x=>{const g=gaps[x.e.id];return g?`<div class="gaprow"><span>${g.km?`Gat van <b>${fmt(g.km)} km</b> tussen ${esc(fdate(g.A.e.datum))} en ${esc(fdate(x.e.datum))}: deze ritten zijn nog niet ingevoerd.`:`Hier mist waarschijnlijk een rit: <b>${esc(g.A.naar||'onbekend')}</b> → <b>${esc(g.B.van||'onbekend')}</b>`}</span>${g.km?`<button class="btn small" type="button" data-geengat="${esc(x.e.id)}">Klopt, één rit</button>`:''}<button class="btn small pri" type="button" data-addgap="${esc(x.e.id)}">+ Rit toevoegen</button></div>`:''};
   const th=x=>so==='oud'?gapRow(x)+tripHtml(x,{next:nextOf[x.e.id]}):tripHtml(x,{next:nextOf[x.e.id]})+gapRow(x);
   if(so!=='nieuw'&&so!=='oud'){$('#rList').innerHTML=`<div class="trips" style="margin-top:12px">${L.map(th).join('')}</div>`;return}
   const g={},order=[];for(const x of L){const k=x.e.datum.slice(0,7);if(!g[k]){g[k]=[];order.push(k)}g[k].push(x)}
@@ -1418,6 +1418,7 @@ function renderTrips(){
 let rkT=null;[['rKmMin','kmMin'],['rKmMax','kmMax']].forEach(([id,k])=>$('#'+id).addEventListener('input',()=>{clearTimeout(rkT);rkT=setTimeout(()=>{rF[k]=$('#'+id).value.replace(/\D/g,'');renderTrips()},250)}));
 $('#rReset').onclick=()=>{Object.assign(rF,{maand:'',soort:'',plek:'',sort:'nieuw',rend:'',kmMin:'',kmMax:''});['rSoort','rSort','rRend'].forEach(id=>$('#'+id).selectedIndex=0);$('#rKmMin').value='';$('#rKmMax').value='';renderTrips()};
 $('#rList').addEventListener('click',async ev=>{
+  const gg=ev.target.closest('[data-geengat]');if(gg){const e=entries.find(x=>x.id===gg.dataset.geengat);if(e)store.put({...e,geenGat:true});return}
   const ag=ev.target.closest('[data-addgap]');if(ag){const g=gaps[ag.dataset.addgap];if(g)openMissing(g);return}
   const a=ev.target.closest('[data-delask]'),n=ev.target.closest('[data-delno]'),y=ev.target.closest('[data-del]');
   if(a){delAsk=a.dataset.delask;renderTrips();return}
@@ -1442,7 +1443,7 @@ function morningCheck(d){if(d.stilMode)return;
 }
 function addMin(t,m){const[h,mi]=(t||'18:00').split(':').map(Number);let x=h*60+mi+m;x=Math.min(x,23*60+59);return pad(Math.floor(x/60))+':'+pad(x%60)}
 function openMissing(g,pre){
-  const A=g.A.e,B=g.B.e,nl=B.van||A.loc;
+  const A=g.A.e,B=g.B.e,nl=B.van||(isGat(A,B)?null:A.loc);setTimeout(()=>{if(draft&&draft.missing&&A.datum!==B.datum)$('#moreBox').open=true},60);
   if(pre&&pre.plekId){const p=plekBy(pre.plekId);if(p){const[dd,tt]=(pre.dt||'').split(' ');
     openSheet({datum:dd||A.datum,tijd:tt||addMin(A.tijd||'17:00',60),soort:'Zakelijk',akkoord:[],t:(A.t||0)+1,missing:true,missingB:B.id,missTo:nl,preLoc:plLoc(p),preProj:pre.proj||'',
       missWin:{from:A.datum+' '+(A.tijd||'00:00'),to:B.datum+' '+(B.tijd||'23:59')}},null);return}}
@@ -1462,6 +1463,7 @@ function afterMissing(rec,Bid){
   const nl=B.van||null,locGap=!!(nl&&!samePl(nl,rec.loc)),vanB=nl||rec.loc;
   const kb=B.loc?kmBetween(vanB,B.loc,B.id):null,rest=B.stand-rec.stand,left=kb?rest-kb.km:null;
   const kmGap=!locGap&&left!=null&&left>Math.max(8,kb.km*.3);
+  if(isGat(rec,B)){askDialog('Volgende rit invullen?',`Tussen ${fdate(rec.datum)} (${fmt(rec.stand)}) en ${fdate(B.datum)} (${fmt(B.stand)}) is nog ${fmt(rest)} km niet ingevuld. De volgende rit begint bij ${rec.loc.naam}.`,[{label:'Later'},{label:'Volgende rit',primary:true,fn:()=>{const R2=entries.find(x=>x.id===rec.id)||rec;openMissing({A:{e:R2},B:{e:B}})}}]);return}
   if(!locGap&&!kmGap)return;
   const txt=locGap?`Je ingevoegde rit eindigt bij ${rec.loc.naam}, maar de rit daarna begint bij ${nl.naam}. Er mist dus waarschijnlijk nog een rit van ${rec.loc.naam} naar ${nl.naam}${left!=null&&left>3?` (ongeveer ${fmt(left)} km is nog niet verklaard)`:''}.`
     :`De rit daarna (${vanB.naam} naar ${B.loc.naam}) is nu ${fmt(rest)} km, terwijl die normaal ongeveer ${fmt(kb.km)} km is. Er mist waarschijnlijk nog een rit van ongeveer ${fmt(left)} km.`;
@@ -1584,8 +1586,9 @@ document.querySelectorAll('.step').forEach(b=>{
 });
 
 /* ---------- ritten, vaste ritten, filters, auto ---------- */
+function isGat(p,e){if(!p||!e||e.geenGat||e.van)return false;const km=e.stand-p.stand,dg=dnum(e.datum)-dnum(p.datum);return km>=700||(dg>=7&&km>=400)}
 function ritSoort(vl,loc,e){if(e.sd)return'Privé (SLA)';const a=catOf(vl),b=catOf(loc);return(a==='Thuis'&&b==='Werk')||(a==='Werk'&&b==='Thuis')?'Woon-werk':'Zakelijk'}
-function ritten(s){const r=[];let p=null;for(const e of s){if(e.geschat)continue;if(p&&e.stand>p.stand){const vl=e.van||p.loc;r.push({e,p,vl,km:e.stand-p.stand,van:vl&&vl.naam||'',naar:e.loc&&e.loc.naam||'',vanCat:catOf(vl),naarCat:catOf(e.loc),soort:ritSoort(vl,e.loc,e),best:e.ander?(e.bestuurder||'andere gebruiker'):''})}p=e}return r}
+function ritten(s){const r=[];let p=null;for(const e of s){if(e.geschat)continue;if(p&&e.stand>p.stand){const vl=e.van||p.loc;r.push({e,p,vl,km:e.stand-p.stand,van:vl&&vl.naam||'',naar:e.loc&&e.loc.naam||'',vanCat:catOf(vl),naarCat:catOf(e.loc),soort:ritSoort(vl,e.loc,e),best:e.ander?(e.bestuurder||'andere gebruiker'):'',gat:isGat(p,e)})}p=e}return r}
 let tsFor=null,tsMap=null;
 function tripStats(){
   if(tsFor===entries)return tsMap;tsFor=entries;tsMap={};
@@ -1685,7 +1688,8 @@ function render(){try{renderXlCard()}catch(e){}try{renderStilSum()}catch(e){}
   $('#odo').innerHTML=[...digits].map((c,i)=>`<span class="roll" style="animation-delay:${i*40}ms">${esc(c)}</span>`).join('')+'<span class="u">km</span>';
   $('#since').textContent=last?`Laatste stand op ${fdate(last.datum)}`:'Nog geen stand vastgelegd.';
   const t=today(),ym=t.slice(0,7),y=t.slice(0,4);let mo=0,yr=0,biz=0;
-  for(const e of s){if(e.diff==null)continue;if(e.datum.slice(0,7)===ym)mo+=e.diff;if(e.datum.slice(0,4)===y)yr+=e.diff}
+  const GT=new Set(ritten(s).filter(x=>x.gat).map(x=>x.e.id));
+  for(const e of s){if(e.diff==null||GT.has(e.id))continue;if(e.datum.slice(0,7)===ym)mo+=e.diff;if(e.datum.slice(0,4)===y)yr+=e.diff}
   $('#sMonth').textContent=fmt(mo);$('#sYear').textContent=fmt(yr);
 
   renderAutoLine();fillFilters(s);
@@ -2130,8 +2134,31 @@ $('#impFile').addEventListener('change',async ev=>{
     await savePrefs();render();
     msg.textContent=`${nieuw} nieuwe plek${nieuw===1?'':'ken'} toegevoegd${bestond?`, ${bestond} stond${bestond===1?'':'en'} er al in`:''}${afN?`, ${afN} afstand${afN===1?'':'en'} uit de afstandentabel`:''}. Thuis en DH zijn gekoppeld aan je bestaande plekken. Controleer hieronder de categorieën (plekken met een bedrijfsnaam zijn als klant ingedeeld, de rest als overig). De posities worden geschat uit de adressen.`;
     geoPlekken();
+    if(shK)importRitten(XLSX.utils.sheet_to_json(wb.Sheets[shK],{header:1,defval:'',raw:true}));
   }catch(e){msg.textContent='Dit bestand kon niet worden gelezen ('+(e.message||e)+').'}
 });
+function xlDate(v){if(v instanceof Date)return v.toISOString().slice(0,10);if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Date.UTC(1899,11,30)+v*864e5);return d.toISOString().slice(0,10)}
+  const m=/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})$/.exec(String(v).trim());if(m){const y=m[3].length===2?'20'+m[3]:m[3];return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')}return null}
+function impLoc(n){n=String(n||'').trim().replace(/\s+/g,' ');if(!n)return null;const p=plekByNaam(n);return p?{naam:p.naam,plekId:p.id,lat:hasLoc(p)?p.lat:null,lon:hasLoc(p)?p.lon:null,bron:hasLoc(p)?'plek':null}:{naam:n}}
+function importRitten(rows){
+  const h=rows.findIndex(r=>r.some(c=>String(c).trim().toLowerCase()==='vertrek'));if(h<0)return;
+  const T=[];for(const r of rows.slice(h+1)){const d=xlDate(r[0]),b=+r[6],e=+r[7];if(!d||!(b>0)||!(e>b))continue;
+    T.push({d,b,e,van:String(r[1]||'').trim(),naar:String(r[3]||'').trim(),route:String(r[5]||'').trim(),zp:String(r[8]||'').trim().toUpperCase(),proj:String(r[9]||'').trim()})}
+  if(!T.length)return;
+  const have=new Set(entries.map(x=>x.stand)),nieuw=T.filter(t=>!have.has(t.e));
+  if(!nieuw.length){$('#impMsg').textContent+=' De ritten uit dit bestand staan al in de app.';return}
+  T.sort((a,b)=>a.b-b.b);const f=T[0],l=T[T.length-1];
+  askDialog('Ook de ritten importeren?',`In dit bestand staan ${T.length} ritten van ${fdate(f.d)} tot ${fdate(l.d)} (${fmt(f.b)} tot ${fmt(l.e)} km). ${nieuw.length<T.length?`${T.length-nieuw.length} daarvan staan al in de app. `:''}Wil je ${nieuw.length===T.length?'ze':'de overige '+nieuw.length} als ritten toevoegen? Ze komen zonder tijd en zonder actieradius binnen.`,
+    [{label:'Nee'},{label:'Ritten importeren',primary:true,fn:async()=>{
+      const out=[];let prevEnd=null,prevNaar=null,i=0;
+      for(const t of T){const id='imp'+t.e;i++;
+        if(prevEnd==null||t.b!==prevEnd){if(!have.has(t.b)&&!out.some(x=>x.stand===t.b))out.push({id:'imp'+t.b+'s',datum:t.d,tijd:'',stand:t.b,soort:'Zakelijk',omschrijving:'',akkoord:[],loc:impLoc(t.van),import:true,t:i})}
+        const vl=impLoc(t.van),van=prevNaar&&t.van&&t.van.toLowerCase()!==prevNaar.toLowerCase()?vl:null;
+        if(!have.has(t.e))out.push({id,datum:t.d,tijd:'',stand:t.e,soort:'Zakelijk',omschrijving:'',akkoord:[],loc:impLoc(t.naar),...(van?{van}:{}),...(t.route?{route:t.route}:{}),...(t.zp==='SLA'||t.zp==='P'?{sd:true}:{}),...(t.proj?{project:t.proj}:{}),import:true,t:i});
+        prevEnd=t.e;prevNaar=t.naar}
+      $('#impMsg').innerHTML='<span class="spin"></span>Ritten worden toegevoegd…';
+      if(store.putMany)await store.putMany(out);else for(const x of out)await store.put(x);
+      $('#impMsg').textContent=`${out.length} standen uit je oude kilometerbon toegevoegd. Kijk bij Ritten of er nog een gat zit tot je eerste rit in de app.`}}])}
 
 /* ---------- Excel in kilometerbon-formaat ---------- */
 function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('laden mislukt'));document.head.appendChild(s)})}
@@ -2203,6 +2230,7 @@ function localStore(){
   let del=raw.del||{},prefsT=raw.prefsT||0;
   const w=()=>{try{localStorage.setItem(K,JSON.stringify({del,prefsT,xlAuto,xlDone,entries,maxPerDay,cap,fab,maxr,remd,dismiss,onderhoud,banden,bandenDone,sdAan,sdPeriodes,plekken,auto,ladenGrens,afstanden}))}catch(e){}};
   return{put:async r=>{if(LOCAL)r={...r,mt:Date.now()};entries=entries.filter(x=>x.id!==r.id).concat(r);w();render();syncSoon()},remove:async id=>{entries=entries.filter(x=>x.id!==id);if(LOCAL)del[id]=Date.now();w();render();syncSoon()},
+    putMany:async L=>{const ids=new Set(L.map(x=>x.id)),t=Date.now();entries=entries.filter(x=>!ids.has(x.id)).concat(LOCAL?L.map(x=>({...x,mt:t})):L);w();render();syncSoon()},
     dump:()=>({entries,del,prefsT,prefs:prefsObj()}),
     load:o=>{entries=o.entries;del=o.del||{};prefsT=o.prefsT||0;applyPrefs(o.prefs||{});w();render()},
     setPrefs:async p=>{prefsT=Date.now();syncSoon();xlAuto=p.xlAuto;xlDone=p.xlDone;maxPerDay=p.maxPerDay;cap=p.cap;fab=p.fab;maxr=p.maxr;remd=p.remd;dismiss=p.dismiss;onderhoud=p.onderhoud;banden=p.banden;bandenDone=p.bandenDone;sdAan=p.sdAan;sdPeriodes=p.sdPeriodes;plekken=p.plekken;auto=p.auto||{};ladenGrens=p.ladenGrens;afstanden=p.afstanden||[];w()}};
