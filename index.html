@@ -403,8 +403,8 @@ a.btn{text-decoration:none}
         <div class="lg" style="margin-top:8px"><span><i style="background:#173370;border-radius:50%"></i>Klant</span><span><i style="background:#2eb0de;border-radius:50%"></i>Leverancier</span><span><i style="background:#ed6600;border-radius:50%"></i>Werk</span><span><i style="background:#6b6b6b;border-radius:50%"></i>Thuis</span><span><i style="background:#9aa3b5;border-radius:50%"></i>Overig</span></div>
         <p class="note uitleg" id="mapNote">Grotere stip = vaker geweest; dikkere lijn = vaker gereden. De lijnen zijn hemelsbreed, niet de echte route. Tik op een plek voor details. Kaart: © OpenStreetMap-bijdragers.</p>
       </div>
-      <p class="note uitleg" style="margin-top:-6px">Opgeslagen plekken. Ben je volgens een foto of de locatie van je telefoon dicht bij een van deze plekken, dan vraagt de app of je daar bent. Een plek op adres wordt dan ook exact vastgelegd.</p>
-      <div class="fbar" style="margin:12px 0 0"><label class="btn small" for="impFile">Importeer plekken uit oude kilometerbon (.xlsx)</label><input id="impFile" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hide"></div>
+      <p class="note uitleg" style="margin-top:-6px">Opgeslagen plekken. Ben je volgens een foto of de locatie van je telefoon dicht bij een van deze plekken, dan vraagt de app of je daar bent. Een plek op adres wordt dan ook exact vastgelegd. Met je Google Tijdlijn-export kan de app in één keer de positie van al je plekken bepalen: hij kijkt waar je telefoon was op het moment dat je een stand invoerde.</p>
+      <div class="fbar" style="margin:12px 0 0"><label class="btn small" for="impFile">Importeer plekken uit oude kilometerbon (.xlsx)</label><input id="impFile" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hide"><label class="btn small" for="tlFile">Posities uit Google Tijdlijn (.json)</label><input id="tlFile" type="file" accept=".json,application/json" class="hide"></div>
       <p class="note" id="impMsg" role="status" style="margin:6px 0 0"></p>
       <div class="list" id="pList" style="margin:12px 0"></div>
       <form id="pForm" novalidate>
@@ -515,7 +515,7 @@ a.btn{text-decoration:none}
  </div>
 </main>
 
-<div class="ov" id="askOv" role="alertdialog" aria-modal="true" aria-labelledby="askT" style="z-index:11"><div class="sheet" style="max-width:480px"><h3 id="askT"></h3><p id="askP" style="margin:0 0 16px"></p><div class="acts2"><div class="r" id="askBtns"></div></div></div></div>
+<div class="ov" id="askOv" role="alertdialog" aria-modal="true" aria-labelledby="askT" style="z-index:11"><div class="sheet" style="max-width:480px"><h3 id="askT"></h3><p id="askP" style="margin:0 0 16px;white-space:pre-line"></p><div class="acts2"><div class="r" id="askBtns"></div></div></div></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="shT">
   <div class="sheet">
     <h3 id="shT">Nieuwe stand</h3>
@@ -1297,10 +1297,48 @@ function renderPlekList(){
   const el=$('#pList');if(!el)return;const L=plekken||[];
   const ord=c=>{const i=CATS.indexOf(c);return i<0?99:i};
   el.innerHTML=L.length?[...L].sort((a,b)=>ord(a.categorie)-ord(b.categorie)||a.naam.localeCompare(b.naam)).map(p=>{const n=entries.filter(e=>e.loc&&e.loc.plekId===p.id).length;
-    return `<div class="orow"><div><b>${esc(p.naam)}</b>${p.categorie?catTag(p.categorie):'<span class="tag" style="background:var(--warnbg);color:var(--warn)">kies categorie</span>'}<div class="meta">${esc(p.adres||'geen adres')}${p.bron==='foto'?' · exacte positie':''}${n?' · '+n+' keer bezocht':''}${hasLoc(p)?` · <a href="https://www.google.com/maps?q=${p.lat},${p.lon}" target="_blank" rel="noopener">kaart</a>`:''}</div></div>
+    return `<div class="orow"><div><b>${esc(p.naam)}</b>${p.categorie?catTag(p.categorie):'<span class="tag" style="background:var(--warnbg);color:var(--warn)">kies categorie</span>'}<div class="meta">${esc(p.adres||'geen adres')}${p.bron==='foto'?(p.uit==='tijdlijn'?' · positie uit tijdlijn':' · exacte positie'):''}${n?' · '+n+' keer bezocht':''}${hasLoc(p)?` · <a href="https://www.google.com/maps?q=${p.lat},${p.lon}" target="_blank" rel="noopener">kaart</a>`:''}</div></div>
     <div class="acts"><button class="btn small" type="button" data-pl="edit" data-id="${esc(p.id)}">Bewerken</button><button class="btn small danger" type="button" data-pl="del" data-id="${esc(p.id)}">Verwijderen</button></div></div>`}).join('')
     :'<div class="empty">Nog geen plekken.</div>';
 }
+
+/* ---------- posities uit Google Tijdlijn ---------- */
+function tlVisits(j){const out=[],ll=t=>{const m=/(-?[\d.]+)°?,\s*(?:geo:)?(-?[\d.]+)/.exec(String(t||'').replace('geo:',''));return m?{lat:+m[1],lon:+m[2]}:null};
+  const segs=Array.isArray(j)?j:j&&Array.isArray(j.semanticSegments)?j.semanticSegments:[];
+  for(const s of segs){const v=s&&s.visit,tc=v&&v.topCandidate;if(!tc)continue;const c=ll(tc.placeLocation&&(tc.placeLocation.latLng||tc.placeLocation));
+    const t0=Date.parse(s.startTime),t1=Date.parse(s.endTime);if(c&&t0&&t1)out.push({t0,t1,lat:c.lat,lon:c.lon})}
+  return out}
+function tlCluster(pts){let best=null;for(const a of pts){const nb=pts.filter(b=>hav(a,b)<=0.25);if(!best||nb.length>best.length)best=nb}
+  if(!best)return null;const n=best.length;return{lat:+(best.reduce((x,b)=>x+b.lat,0)/n).toFixed(5),lon:+(best.reduce((x,b)=>x+b.lon,0)/n).toFixed(5),n,van:pts.length}}
+function tlMatch(V){const G={},M=30*60000;
+  for(const e of entries){if(!e.loc||!e.datum||!e.tijd)continue;const k=e.loc.plekId||('n:'+String(e.loc.naam||'').trim().toLowerCase());if(k==='n:')continue;
+    const T=new Date(e.datum+'T'+e.tijd).getTime();if(!T)continue;let b=null;
+    for(const v of V){if(T<v.t0-M||T>v.t1+M)continue;const sc=T<v.t0?v.t0-T:T>v.t1?T-v.t1:0;if(!b||sc<b.sc||(sc===b.sc&&v.t1-v.t0>b.v.t1-b.v.t0))b={v,sc}}
+    if(b)(G[k]=G[k]||{naam:e.loc.naam,pts:[],ids:[]}).pts.push(b.v),G[k].ids.push(e.id)}
+  const res=[];for(const[k,g]of Object.entries(G)){const c=tlCluster(g.pts);if(!c)continue;if(g.pts.length>=3&&c.n<Math.max(2,g.pts.length*.4))continue;
+    const pl=k.startsWith('n:')?plekByNaam(g.naam):plekBy(k);res.push({k,naam:pl?pl.naam:g.naam,pl,c,ids:g.ids,shift:pl&&hasLoc(pl)?hav(pl,c)*1000:null})}
+  return res}
+$('#tlFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;const msg=t=>$('#impMsg').textContent=t;
+  let V;try{msg('Tijdlijn lezen…');V=tlVisits(JSON.parse(await f.text()))}catch(e){V=[]}
+  if(!V.length){msg('Dit is geen tijdlijnbestand van Google Maps (Tijdlijn.json).');return}
+  const R=tlMatch(V),upd=R.filter(r=>r.pl&&r.pl.bron!=='foto'&&!(r.shift!=null&&r.shift<30)),nieuw=R.filter(r=>!r.pl),vast=R.filter(r=>r.pl&&r.pl.bron==='foto');
+  const vanaf=new Date(Math.min(...V.map(v=>v.t0))),tot=new Date(Math.max(...V.map(v=>v.t1))),dd=d=>d.toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'});
+  if(!upd.length&&!nieuw.length){msg(`De tijdlijn loopt van ${dd(vanaf)} tot ${dd(tot)}. Er zijn geen plekken die een betere positie krijgen${vast.length?` (${vast.length} hebben al een exacte positie)`:''}.`);return}
+  const lijst=a=>a.map(r=>r.naam+(r.shift!=null?` (${fdist(r.shift)} verschoven)`:'')).join(' · ');
+  const txt=`De tijdlijn loopt van ${dd(vanaf)} tot ${dd(tot)}. Op basis van waar je telefoon was toen je een stand invoerde:`+
+    (upd.length?`\n\n• Betere positie voor ${upd.length} plek${upd.length>1?'ken':''}: ${lijst(upd)}.`:'')+
+    (nieuw.length?`\n\n• ${nieuw.length} bestemming${nieuw.length>1?'en':''} uit je ritten ${nieuw.length>1?'zijn':'is'} nog geen plek: ${lijst(nieuw)}. Die kunnen als plek worden toegevoegd (categorie kies je zelf), zodat ze op de kaart komen.`:'')+
+    (vast.length?`\n\nPlekken met een exacte positie van je telefoon of een foto blijven zoals ze zijn.`:'');
+  const k=await new Promise(res=>askDialog('Posities uit je tijdlijn',txt,[{label:'Annuleren',fn:()=>res('nee')},...(nieuw.length&&upd.length?[{label:'Alleen bestaande plekken',fn:()=>res('upd')}]:[]),{label:nieuw.length?'Bijwerken en toevoegen':'Bijwerken',primary:true,fn:()=>res('alles')}]));
+  if(k==='nee')return;
+  for(const r of upd)Object.assign(r.pl,{lat:r.c.lat,lon:r.c.lon,bron:'foto',uit:'tijdlijn'});
+  let nE=0;if(k==='alles'){for(const r of nieuw){const p={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),naam:r.naam,categorie:'',adres:'',lat:r.c.lat,lon:r.c.lon,bron:'foto',uit:'tijdlijn'};plekken=[...(plekken||[]),p];r.pl=p}}
+  const ch=[];for(const r of R){if(!r.pl||!hasLoc(r.pl))continue;const k2=String(r.naam).trim().toLowerCase();
+    for(const e of entries){if(!e.loc||!(e.loc.plekId===r.pl.id||(!e.loc.plekId&&String(e.loc.naam||'').trim().toLowerCase()===k2)))continue;if(ownCoord(e.loc))continue;
+      if(e.loc.plekId===r.pl.id&&e.loc.lat===r.pl.lat&&e.loc.lon===r.pl.lon)continue;ch.push({...e,loc:{...e.loc,naam:r.pl.naam,plekId:r.pl.id,lat:r.pl.lat,lon:r.pl.lon,bron:'plek',exact:true}})}}
+  if(ch.length){if(store.putMany)await store.putMany(ch);else for(const e of ch)await store.put(e);nE=ch.length}
+  await savePrefs();renderPlekList();if(LOCAL&&k==='alles'&&nieuw.length)(async()=>{for(const r of nieuw){if(r.pl&&!r.pl.adres){const a=await pdokRev(r.pl);if(a)r.pl.adres=a}}savePrefs();renderPlekList()})();if(typeof renderMap==='function'&&location.hash==='#plekken')renderMap();
+  msg(`${upd.length} plek${upd.length===1?'':'ken'} bijgewerkt${k==='alles'&&nieuw.length?`, ${nieuw.length} toegevoegd (kies nog een categorie)`:''}${nE?`, ${nE} standen gekoppeld`:''}.`)});
 function pReset(){pEdit=null;$('#pForm').reset();$('#pFormT').textContent='Plek toevoegen';$('#pSave').textContent='Toevoegen';$('#pCancel').classList.add('hide')}
 $('#pCancel').onclick=()=>{pReset();$('#pMsg').textContent=''};
 $('#pList').addEventListener('click',ev=>{const b=ev.target.closest('[data-pl]');if(!b)return;const p=(plekken||[]).find(x=>x.id===b.dataset.id);if(!p)return;
