@@ -1116,16 +1116,21 @@ const ownCoord=l=>!!l&&(l.bron==='foto'||l.bron==='gps');
 const fdist=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toLocaleString('nl-NL',{maximumFractionDigits:1})+' km';
 function nearest(loc){let best=null;for(const p of plekken||[]){if(!hasLoc(p))continue;const d=hav(loc,p)*1000,lim=p.bron==='foto'?350:LOCAL?500:2500;if(d<=lim&&(!best||d<best.d))best={p,d}}return best}
 const geoTried=new Set();
-async function pdok(q){let c=await pdok1(q);if(!c&&q.includes(','))c=await pdok1(q.slice(q.indexOf(',')+1).trim());return c}
-async function pdok1(q){const u='https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?rows=1&fl=centroide_ll,weergavenaam&q='+encodeURIComponent(q);
-  const j=await (await fetch(u)).json(),d=j&&j.response&&j.response.docs&&j.response.docs[0],m=d&&/POINT\(([\d.]+) ([\d.]+)\)/.exec(d.centroide_ll||'');
-  return m?{lat:+(+m[2]).toFixed(5),lon:+(+m[1]).toFixed(5)}:null}
+async function pdok(q){let c=await pdok1(q,q);if(!c&&q.includes(','))c=await pdok1(q.slice(q.indexOf(',')+1).trim(),q);if(!c)c=await osmGeo(q);return c}
+async function pdok1(q,heel){const u='https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?rows=1&fl=centroide_ll,weergavenaam,woonplaatsnaam,straatnaam,type&q='+encodeURIComponent(q);
+  const j=await (await fetch(u)).json(),d=j&&j.response&&j.response.docs&&j.response.docs[0],m=d&&/POINT\(([\d.]+) ([\d.]+)\)/.exec(d.centroide_ll||'');if(!m)return null;
+  const H=fold(heel||q),ok=(d.woonplaatsnaam&&H.includes(fold(d.woonplaatsnaam)))||(d.straatnaam&&H.includes(fold(d.straatnaam)));if(!ok)return null;
+  return{lat:+(+m[2]).toFixed(5),lon:+(+m[1]).toFixed(5),adresNiveau:d.type==='adres'}}
+async function osmGeo(q){try{const t=q.includes(',')&&!/\d/.test(q.split(',')[0])?q.slice(q.indexOf(',')+1).trim():q;
+  const j=await (await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=nl,de,be&q='+encodeURIComponent(t),{headers:{'Accept-Language':'nl'}})).json(),d=j&&j[0];
+  return d?{lat:+(+d.lat).toFixed(5),lon:+(+d.lon).toFixed(5),adresNiveau:d.addresstype==='building'||d.addresstype==='house'||!!(d.address&&d.address.house_number)||/house|building/.test(d.type||'')}:null}catch(e){return null}}
 async function geoAdres(adres){if(LOCAL)return pdok(adres);const r=await askJson(`Geef de coördinaten van dit adres in Nederland: "${adres}". Verzin niets: ken je het adres of de straat niet, geef dan null. Antwoord uitsluitend met JSON: {"lat": getal of null, "lon": getal of null}`,{modelTier:'quick'});
   return r&&r.lat!==null&&r.lon!==null&&Number.isFinite(+r.lat)&&Number.isFinite(+r.lon)?{lat:+(+r.lat).toFixed(5),lon:+(+r.lon).toFixed(5)}:null}
 async function geoPlekken(){
   if(!(sample||LOCAL)||!plekken)return;let ch=false;
+  if(LOCAL&&localStorage.getItem('km-geo2')!=='1'){localStorage.setItem('km-geo2','1');for(const p of plekken)if(p.bron==='geschat'){p.lat=null;p.lon=null;p.bron=null}}
   for(const p of plekken){if(hasLoc(p)||!p.adres||geoTried.has(p.id))continue;geoTried.add(p.id);
-    try{const c=await geoAdres(p.adres);if(c){Object.assign(p,c,{bron:'geschat'});ch=true}}catch(e){}}
+    try{const c=await geoAdres(p.adres);if(c){Object.assign(p,{lat:c.lat,lon:c.lon,bron:'geschat'});ch=true}}catch(e){}}
   if(ch){renderPlekList();savePrefs()}
 }
 async function plekCheck(){
@@ -1152,7 +1157,7 @@ async function gpsNear(d){let c=null;
 }
 /* leer de exacte positie van een plek als je hem kiest terwijl je GPS dichtbij is */
 function leerPos(d,p){if(!LOCAL||!d.gps||!d.gps.c||d.missing||!p||p.bron==='foto')return;const c=d.gps.c;if(c.acc&&c.acc>100)return;
-  if(hasLoc(p)&&hav(c,p)*1000<1000){p.lat=c.lat;p.lon=c.lon;p.bron='foto';savePrefs()}}
+  if(!hasLoc(p)||hav(c,p)*1000<3000){p.lat=c.lat;p.lon=c.lon;p.bron='foto';savePrefs()}}
 function pqRow(p,vl,a){const k=vl&&!samePl(vl,plLoc(p))?kmBetween(vl,plLoc(p),null):null;
   return `<button class="pqrow" type="button" data-pq="kiesplek" data-id="${esc(p.id)}"><span><b>${esc(p.naam)}</b>${p.categorie?catTag(p.categorie):''}${a&&p.adres?`<small>${esc(p.adres)}</small>`:''}</span><em>${k?'±'+esc(fmt(k.km))+' km':''}</em></button>`}
 function voorstelPlekken(d,vl,skip){
@@ -1307,13 +1312,14 @@ function tlVisits(j){const out=[],ll=t=>{const m=/(-?[\d.]+)°?,\s*(?:geo:)?(-?[
   const segs=Array.isArray(j)?j:j&&Array.isArray(j.semanticSegments)?j.semanticSegments:[];
   for(const s of segs){const v=s&&s.visit,tc=v&&v.topCandidate;if(!tc)continue;const c=ll(tc.placeLocation&&(tc.placeLocation.latLng||tc.placeLocation));
     const t0=Date.parse(s.startTime),t1=Date.parse(s.endTime);if(c&&t0&&t1)out.push({t0,t1,lat:c.lat,lon:c.lon})}
-  return out}
+  return out.sort((a,b)=>a.t0-b.t0)}
 function tlCluster(pts){let best=null;for(const a of pts){const nb=pts.filter(b=>hav(a,b)<=0.25);if(!best||nb.length>best.length)best=nb}
   if(!best)return null;const n=best.length;return{lat:+(best.reduce((x,b)=>x+b.lat,0)/n).toFixed(5),lon:+(best.reduce((x,b)=>x+b.lon,0)/n).toFixed(5),n,van:pts.length}}
 function tlMatch(V){const G={},M=30*60000;
   for(const e of entries){if(!e.loc||!e.datum||!e.tijd)continue;const k=e.loc.plekId||('n:'+String(e.loc.naam||'').trim().toLowerCase());if(k==='n:')continue;
     const T=new Date(e.datum+'T'+e.tijd).getTime();if(!T)continue;let b=null;
     for(const v of V){if(T<v.t0-M||T>v.t1+M)continue;const sc=T<v.t0?v.t0-T:T>v.t1?T-v.t1:0;if(!b||sc<b.sc||(sc===b.sc&&v.t1-v.t0>b.v.t1-b.v.t0))b={v,sc}}
+    if(b&&b.v.t1-b.v.t0<10*60000){const w=V.find(w=>w.t0>=b.v.t1&&w.t0-b.v.t1<=30*60000&&w.t1-w.t0>=60*60000&&hav(b.v,w)<=3);if(w)b.v=w}
     if(b)(G[k]=G[k]||{naam:e.loc.naam,pts:[],ids:[]}).pts.push(b.v),G[k].ids.push(e.id)}
   const res=[];for(const[k,g]of Object.entries(G)){const c=tlCluster(g.pts);if(!c)continue;if(g.pts.length>=3&&c.n<Math.max(2,g.pts.length*.4))continue;
     const pl=k.startsWith('n:')?plekByNaam(g.naam):plekBy(k);res.push({k,naam:pl?pl.naam:g.naam,pl,c,ids:g.ids,shift:pl&&hasLoc(pl)?hav(pl,c)*1000:null})}
@@ -1321,10 +1327,15 @@ function tlMatch(V){const G={},M=30*60000;
 $('#tlFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;const msg=t=>$('#impMsg').textContent=t;
   let V;try{msg('Tijdlijn lezen…');V=tlVisits(JSON.parse(await f.text()))}catch(e){V=[]}
   if(!V.length){msg('Dit is geen tijdlijnbestand van Google Maps (Tijdlijn.json).');return}
-  const R=tlMatch(V),upd=R.filter(r=>r.pl&&r.pl.bron!=='foto'&&!(r.shift!=null&&r.shift<30)),nieuw=R.filter(r=>!r.pl),vast=R.filter(r=>r.pl&&r.pl.bron==='foto');
+  msg('Tijdlijn vergelijken met je plekken…');const R=tlMatch(V);
+  {const lang=V.filter(v=>v.t1-v.t0>=10*60000),done=new Set(R.filter(r=>r.pl).map(r=>r.pl.id));
+    for(const p of plekken||[]){if(done.has(p.id)||p.bron==='foto'||!(p.adres||p.naam))continue;let g=null;try{g=await pdok(p.adres||p.naam)}catch(e){}
+      if(!g||!g.adresNiveau)continue;const near=lang.filter(v=>hav(g,v)<=0.3);if(!near.length)continue;const c=tlCluster(near);
+      R.push({k:p.id,naam:p.naam,pl:p,c,ids:[],shift:hasLoc(p)?hav(p,c)*1000:null})}}
+  const upd=R.filter(r=>r.pl&&r.pl.bron!=='foto'),nieuw=R.filter(r=>!r.pl),vast=R.filter(r=>r.pl&&r.pl.bron==='foto');
   const vanaf=new Date(Math.min(...V.map(v=>v.t0))),tot=new Date(Math.max(...V.map(v=>v.t1))),dd=d=>d.toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'});
   if(!upd.length&&!nieuw.length){msg(`De tijdlijn loopt van ${dd(vanaf)} tot ${dd(tot)}. Er zijn geen plekken die een betere positie krijgen${vast.length?` (${vast.length} hebben al een exacte positie)`:''}.`);return}
-  const lijst=a=>a.map(r=>r.naam+(r.shift!=null?` (${fdist(r.shift)} verschoven)`:'')).join(' · ');
+  const lijst=a=>a.map(r=>r.naam+(r.shift!=null&&r.shift>=30?` (${fdist(r.shift)} verschoven)`:'')).join(' · ');
   const txt=`De tijdlijn loopt van ${dd(vanaf)} tot ${dd(tot)}. Op basis van waar je telefoon was toen je een stand invoerde:`+
     (upd.length?`\n\n• Betere positie voor ${upd.length} plek${upd.length>1?'ken':''}: ${lijst(upd)}.`:'')+
     (nieuw.length?`\n\n• ${nieuw.length} bestemming${nieuw.length>1?'en':''} uit je ritten ${nieuw.length>1?'zijn':'is'} nog geen plek: ${lijst(nieuw)}. Die kunnen als plek worden toegevoegd (categorie kies je zelf), zodat ze op de kaart komen.`:'')+
