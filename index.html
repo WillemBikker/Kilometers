@@ -590,7 +590,7 @@ a.btn{text-decoration:none}
         <div class="f"><label for="fKwh">Geladen (kWh) <span class="opt">optioneel</span></label><input id="fKwh" inputmode="decimal" autocomplete="off" placeholder="bijv. 32"></div>
       </div>
       <div class="f"><label for="fPaal">Laadpaal <span class="opt">optioneel</span></label><input id="fPaal" autocomplete="off" placeholder="bijv. Fastned Venlo" list="paalList"><datalist id="paalList"></datalist></div>
-      <p class="note" style="margin:0">Laadde je op de zaak, laat de kosten dan leeg.</p>
+      <p class="note" id="kostNote" style="margin:0">Laadde je op de zaak, laat de kosten dan leeg.</p>
     </div>
     <div id="sdHome">
     <label class="chk" id="sdLab"><input type="checkbox" id="fSd"> Privérit tijdens SLA <span class="opt">(deze rit)</span></label>
@@ -831,10 +831,13 @@ fig('#g12',(W,H)=>{
 function laadBoxUpd(d){const on=$('#fLaden').checked||!!(d&&d.ladenVoor);$('#laadBox').classList.toggle('hide',!on);
   if(on){const P=[...new Set(entries.filter(e=>e.laadPaal).map(e=>e.laadPaal))];$('#paalList').innerHTML=P.map(x=>`<option value="${esc(x)}">`).join('')}}
 function laadKostenLijst(){const out=[],s=lastS;for(let i=1;i<s.length;i++){const e=s[i];if(num(e.laadKost)==null)continue;out.push({e,m:e.datum.slice(0,7),eur:num(e.laadKost),kwh:num(e.laadKwh),paal:e.laadPaal||''})}return out}
-function paalPrijzen(){const m={};for(const x of laadKostenLijst()){if(!x.paal||!(x.kwh>0))continue;const k=fold(x.paal),q=m[k]=m[k]||{naam:x.paal,eur:0,kwh:0,n:0};q.eur+=x.eur;q.kwh+=x.kwh;q.n++}
+function paalPrijzen(){const m={};for(const x of laadKostenLijst()){if(!x.paal||!(x.kwh>0)||x.e.laadKostGeschat)continue;const k=fold(x.paal),q=m[k]=m[k]||{naam:x.paal,eur:0,kwh:0,n:0};q.eur+=x.eur;q.kwh+=x.kwh;q.n++}
   for(const q of Object.values(m))q.pkwh=q.eur/q.kwh;return m}
 function eigenPrijs(naam){const P=paalPrijzen(),f=fold(naam||'');if(!f)return null;for(const q of Object.values(P)){const g=fold(q.naam);if(g.length>=4&&(f.includes(g)||g.includes(f)))return q}return null}
 function ocmPrijs(t){const m=/(\d+[.,]\d{1,3})\s*(?:€|eur(?:o)?)?\s*(?:\/|per|p\/)\s*kwh/i.exec(String(t||''))||/(?:€|eur)\s*(\d+[.,]\d{1,3})\s*(?:\/|per)?\s*kwh/i.exec(String(t||''));if(!m)return null;const v=parseFloat(m[1].replace(',','.'));return v>0.05&&v<2?v:null}
+/* richtprijzen ad hoc snelladen, stand 2026 (bronnen: Fastned, Autobild, travelinformation.eu) */
+const TARIEF=[{re:/fastned/i,n:'Fastned',p:{NL:.74,DE:.69,BE:.77}},{re:/ionity/i,n:'Ionity',p:{NL:.69,DE:.72}},{re:/allego/i,n:'Allego',p:{DE:.59}},{re:/tesla|supercharger/i,n:'Tesla',p:{NL:.59}},{re:/shell/i,n:'Shell Recharge',p:{NL:.69}}];
+function opTarief(t,land){const x=TARIEF.find(q=>q.re.test(String(t||'')));if(!x)return null;const v=x.p[land||'NL'];return v!=null?{p:v,n:x.n}:null}
 const eur=v=>'€ '+v.toLocaleString('nl-NL',{minimumFractionDigits:2,maximumFractionDigits:2});
 fig('#g16',(W,H)=>{
   const L=laadKostenLijst();if(!L.length)return empty(W,H,'Nog geen laadkosten ingevuld');
@@ -1921,7 +1924,7 @@ function openSheet(d,blob){
   const src=blob?(previewUrl=URL.createObjectURL(blob)):d.fotoId?BLOB+encodeURIComponent(d.fotoId):null;
   $('#ph').innerHTML=src?`<img alt="Foto van de teller" src="${esc(src)}">`:'Geen foto';$('#ph').classList.toggle('hide',!src);$('#photoAdd').classList.toggle('hide',!!src||!!d.id);
   $('#fStand').value=d.stand?String(d.stand):'';$('#fDate').value=d.datum;$('#fOms').value=d.omschrijving||'';
-  $('#fTijd').value=d.tijd||'';$('#fRad').value=num(d.radius)!=null?String(d.radius):'';{const pr=prevByTime(d);$('#fStartRad').value=num(d.startRadius)!=null?String(d.startRadius):pr&&num(pr.radius)!=null?String(pr.radius):''}$('#fTemp').value=num(d.temp)!=null?String(d.temp).replace('.',','):'';$('#fAccu').value=num(d.accu)!=null?String(d.accu):'';$('#fLaden').checked=!!d.laden;$('#fKost').value=num(d.laadKost)!=null?String(d.laadKost).replace('.',','):'';$('#fKwh').value=num(d.laadKwh)!=null?String(d.laadKwh).replace('.',','):'';$('#fPaal').value=d.laadPaal||'';laadBoxUpd(d);$('#fSd').checked=!!d.sd;$('#fAnder').checked=!!d.ander;$('#fProj').value=d.project||'';$('#fBest').value=d.bestuurder||'';$('#anderBox').classList.toggle('hide',!d.ander);$('#moreBox').open=!!d.ander||!!d.project;$('#fWeg').value=d.id?(d.weg||''):'';$('#fReden').value='';$('#redenBox').classList.toggle('hide',!d.id);
+  $('#fTijd').value=d.tijd||'';$('#fRad').value=num(d.radius)!=null?String(d.radius):'';{const pr=prevByTime(d);$('#fStartRad').value=num(d.startRadius)!=null?String(d.startRadius):pr&&num(pr.radius)!=null?String(pr.radius):''}$('#fTemp').value=num(d.temp)!=null?String(d.temp).replace('.',','):'';$('#fAccu').value=num(d.accu)!=null?String(d.accu):'';$('#fLaden').checked=!!d.laden;$('#fKost').value=num(d.laadKost)!=null?String(d.laadKost).replace('.',','):'';$('#fKwh').value=num(d.laadKwh)!=null?String(d.laadKwh).replace('.',','):'';$('#fPaal').value=d.laadPaal||'';d.laadKostGeschat=!!d.laadKostGeschat;laadBoxUpd(d);$('#fSd').checked=!!d.sd;$('#fAnder').checked=!!d.ander;$('#fProj').value=d.project||'';$('#fBest').value=d.bestuurder||'';$('#anderBox').classList.toggle('hide',!d.ander);$('#moreBox').open=!!d.ander||!!d.project;$('#fWeg').value=d.id?(d.weg||''):'';$('#fReden').value='';$('#redenBox').classList.toggle('hide',!d.id);
   $('#corrHist').innerHTML=(d.correcties||[]).map(c=>'Eerder gecorrigeerd op '+esc(c.op)+': '+c.wijz.map(w=>esc(w.veld)+' '+esc(fv(w.van))+' naar '+esc(fv(w.naar))).join(', ')+(c.reden?' ('+esc(c.reden)+')':'')).join('<br>');
   $('#fLoc').value=d.loc&&d.loc.naam||'';$('#fRoute').value=d.route||'';
   $('#status').textContent=d.geschat?'Dit is een geschatte stand (verdeeld over een gat). Pas hem aan als je de echte stand weet; dan telt hij als echte stand.':'';$('#status').className='status'+(d.geschat?' w':'');
@@ -2087,6 +2090,24 @@ $('#fRoute').addEventListener('input',()=>{if(draft){draft.routeHand=true;draft.
 $('#fTemp').addEventListener('input',updIssues);
 ['#fRad','#fAccu'].forEach(s=>$(s).addEventListener('input',()=>{autoLaden();updIssues()}));
 $('#fLaden').addEventListener('change',()=>{draft.ladenHand=true;updIssues();laadBoxUpd(draft)});
+const ocmCache={};
+async function ocmPrijsBij(c,paal){const key=LOCAL?localStorage.getItem('km-ocm')||'':'';if(!key||!c)return null;const k=c.lat.toFixed(3)+','+c.lon.toFixed(3);
+  try{const L=ocmCache[k]||(ocmCache[k]=await (await fetch('https://api.openchargemap.io/v3/poi/?'+new URLSearchParams({output:'json',key,latitude:c.lat,longitude:c.lon,distance:'3',distanceunit:'KM',maxresults:'25',compact:'false',verbose:'false'}))).json());
+    const f=fold(paal),sc=x=>{const t=fold(((x.OperatorInfo&&x.OperatorInfo.Title)||'')+' '+((x.AddressInfo&&x.AddressInfo.Title)||''));return f.split(/\s+/).filter(w=>w.length>=3&&t.includes(w)).length};
+    const best=(L||[]).map(x=>({x,s:sc(x)})).sort((a,b)=>b.s-a.s)[0];if(!best||!best.s)return null;const x=best.x,A=x.AddressInfo||{},op=(x.OperatorInfo&&x.OperatorInfo.Title)||'';
+    const v=ocmPrijs(x.UsageCost);if(v!=null)return{p:v,bron:'Open Charge Map: '+(A.Title||op)};
+    const t=opTarief(op+' '+(A.Title||''),(A.Country&&A.Country.ISOCode)||'NL');return t?{p:t.p,bron:'richtprijs '+t.n+((A.Country&&A.Country.ISOCode)==='DE'?' in Duitsland':'')}:null}catch(e){return null}}
+function kostSchat(){if(!draft)return;const kw=parseFloat($('#fKwh').value.replace(',','.')),paal=$('#fPaal').value.trim(),n=$('#kostNote');
+  if($('#fKost').value&&!draft.laadKostGeschat)return;
+  if(!(kw>0)||!paal){if(draft.laadKostGeschat){$('#fKost').value='';draft.laadKostGeschat=false}n.textContent='Laadde je op de zaak, laat de kosten dan leeg.';return}
+  const q=eigenPrijs(paal),t=q?null:opTarief(paal,'NL'),pr=q?q.pkwh:t?t.p:null,me=draft;
+  if(!q){const c=(me.gps&&me.gps.c)||locOf(me.loc)||locOf(me.van);if(c)ocmPrijsBij(c,paal).then(o=>{if(!o||draft!==me||!me.laadKostGeschat&&$('#fKost').value)return;const kw2=parseFloat($('#fKwh').value.replace(',','.'));if(!(kw2>0)||$('#fPaal').value.trim()!==paal)return;
+    $('#fKost').value=(Math.round(kw2*o.p*100)/100).toFixed(2).replace('.',',');me.laadKostGeschat=true;$('#kostNote').textContent=`Geschat: ${kw2.toLocaleString('nl-NL')} kWh × ${eur(o.p)} (${o.bron}). Pas het aan als je de echte kosten weet.`})}
+  if(pr==null){if(draft.laadKostGeschat){$('#fKost').value='';draft.laadKostGeschat=false}n.textContent='Geen prijs bekend voor deze laadpaal; vul de kosten in van de bon of de laadapp.';return}
+  $('#fKost').value=(Math.round(kw*pr*100)/100).toFixed(2).replace('.',',');draft.laadKostGeschat=true;
+  n.textContent=`Geschat: ${kw.toLocaleString('nl-NL')} kWh × ${eur(pr)} (${q?'wat je hier eerder betaalde':'richtprijs '+t.n+' in Nederland'}). Pas het aan als je de echte kosten weet.`}
+$('#fKwh').addEventListener('input',kostSchat);$('#fPaal').addEventListener('input',kostSchat);$('#fPaal').addEventListener('change',kostSchat);
+$('#fKost').addEventListener('input',()=>{if(draft){draft.laadKostGeschat=false;$('#kostNote').textContent='Laadde je op de zaak, laat de kosten dan leeg.'}});
 $('#fProj').addEventListener('input',()=>{if(draft){draft.projAutoVal=null;updIssues()}});
 $('#fWeg').addEventListener('change',()=>{if(draft){draft.wegHand=true;updIssues()}});
 $('#fSd').addEventListener('change',updIssues);
@@ -2132,7 +2153,7 @@ $('#save').onclick=async()=>{
   const d=draft,b=$('#save');b.disabled=true;b.textContent='Opslaan…';
   try{
     if(d.blob&&assets){try{const r=await assets.upload(d.blob);d.fotoId=r.id}catch(e){}}
-    const rec={id:d.id||('s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),datum:d.datum,stand:d.stand,soort:d.soort,omschrijving:d.omschrijving||'',fotoId:d.fotoId||null,ai:d.ai||null,akkoord:d.akkoord||[],t:d.t||Date.now(),route:d.route||'',fotoTijd:d.fotoTijd||null,tijd:d.tijd||'',radius:num(d.radius),startRadius:num(d.startRadius),temp:num(d.temp),accu:num(d.accu),laden:!!d.laden,ladenVoor:!!d.ladenVoor&&!d.laden,...((d.laden||d.ladenVoor)&&num(d.laadKost)!=null?{laadKost:num(d.laadKost)}:{}),...((d.laden||d.ladenVoor)&&num(d.laadKwh)!=null?{laadKwh:num(d.laadKwh)}:{}),...((d.laden||d.ladenVoor)&&d.laadPaal?{laadPaal:d.laadPaal}:{}),sd:!!d.sd,ander:!!d.ander,project:d.project||'',...(d.stil?{stil:d.stil}:{}),...(LOCAL&&num(d.temp)==null&&localStorage.getItem('km-temp')!=='uit'&&!d.id?{tempTodo:true}:{}),...(LOCAL&&!d.project&&!d.id&&window.KM_ms&&window.KM_ms.config().client?{agTodo:true}:{}),bestuurder:d.ander?(d.bestuurder||''):'',weg:d.weg||'',van:d.van?{naam:d.van.naam,plekId:d.van.plekId||null,lat:hasLoc(d.van)?d.van.lat:null,lon:hasLoc(d.van)?d.van.lon:null,bron:d.van.bron||null,exact:!!d.van.exact}:null,
+    const rec={id:d.id||('s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),datum:d.datum,stand:d.stand,soort:d.soort,omschrijving:d.omschrijving||'',fotoId:d.fotoId||null,ai:d.ai||null,akkoord:d.akkoord||[],t:d.t||Date.now(),route:d.route||'',fotoTijd:d.fotoTijd||null,tijd:d.tijd||'',radius:num(d.radius),startRadius:num(d.startRadius),temp:num(d.temp),accu:num(d.accu),laden:!!d.laden,ladenVoor:!!d.ladenVoor&&!d.laden,...((d.laden||d.ladenVoor)&&num(d.laadKost)!=null?{laadKost:num(d.laadKost),...(d.laadKostGeschat?{laadKostGeschat:true}:{})}:{}),...((d.laden||d.ladenVoor)&&num(d.laadKwh)!=null?{laadKwh:num(d.laadKwh)}:{}),...((d.laden||d.ladenVoor)&&d.laadPaal?{laadPaal:d.laadPaal}:{}),sd:!!d.sd,ander:!!d.ander,project:d.project||'',...(d.stil?{stil:d.stil}:{}),...(LOCAL&&num(d.temp)==null&&localStorage.getItem('km-temp')!=='uit'&&!d.id?{tempTodo:true}:{}),...(LOCAL&&!d.project&&!d.id&&window.KM_ms&&window.KM_ms.config().client?{agTodo:true}:{}),bestuurder:d.ander?(d.bestuurder||''):'',weg:d.weg||'',van:d.van?{naam:d.van.naam,plekId:d.van.plekId||null,lat:hasLoc(d.van)?d.van.lat:null,lon:hasLoc(d.van)?d.van.lon:null,bron:d.van.bron||null,exact:!!d.van.exact}:null,
       loc:d.loc&&(hasLoc(d.loc)||d.loc.naam)?{naam:d.loc.naam||'',lat:hasLoc(d.loc)?d.loc.lat:null,lon:hasLoc(d.loc)?d.loc.lon:null,bron:d.loc.bron||null,plekId:d.loc.plekId||null,exact:!!d.loc.exact}:null};
     {const o=d.id&&entries.find(x=>x.id===d.id),df=corrDiffs({...rec,id:d.id});rec.correcties=[...((o&&o.correcties)||[])];
       if(o&&df.length)rec.correcties.push({op:fdate(today())+' '+nowTime(),wijz:df,reden:d.reden||''})}
@@ -2289,18 +2310,18 @@ function eigenLaadplekken(){const s=lastS.filter(e=>!e.geschat),m={};
 function encPoly(pts){let o='',pl=0,pn=0;const enc=v=>{v=v<0?~(v<<1):v<<1;let r='';while(v>=0x20){r+=String.fromCharCode((0x20|(v&0x1f))+63);v>>=5}return r+String.fromCharCode(v+63)};
   for(const q of pts){const la=Math.round(q.lat*1e5),lo=Math.round(q.lon*1e5);o+=enc(la-pl)+enc(lo-pn);pl=la;pn=lo}return o}
 async function ocmLangs(a,b){const key=LOCAL?localStorage.getItem('km-ocm')||'':'';if(!key)return{lijst:[],geenSleutel:true};
-  try{const u='https://api.openchargemap.io/v3/poi/?'+new URLSearchParams({output:'json',key,polyline:encPoly([a,b]),distance:'10',distanceunit:'KM',minpowerkw:'50',maxresults:'60',includecomments:'true',compact:'true',verbose:'false'});
+  try{const u='https://api.openchargemap.io/v3/poi/?'+new URLSearchParams({output:'json',key,polyline:encPoly([a,b]),distance:'10',distanceunit:'KM',minpowerkw:'50',maxresults:'60',includecomments:'true',compact:'false',verbose:'false'});
     const j=await (await fetch(u)).json();
     return{lijst:(j||[]).map(x=>{const A=x.AddressInfo||{},C=x.UserComments||[],rt=C.map(c=>c.Rating).filter(v=>v>0),ok=C.filter(c=>c.CheckinStatusTypeID===10||c.CheckinStatusTypeID===15).length,fout=C.filter(c=>[20,30,40,50].includes(c.CheckinStatusTypeID)).length;
       const kw=Math.max(0,...(x.Connections||[]).map(c=>c.PowerKW||0));
-      return{naam:A.Title||'Snellader',plaats:A.Town||'',lat:A.Latitude,lon:A.Longitude,kw,kosten:x.UsageCost||'',rating:rt.length?rt.reduce((p,q)=>p+q,0)/rt.length:null,nr:rt.length,ok,fout,status:x.StatusTypeID}}).filter(c=>Number.isFinite(c.lat)&&c.status!==100&&c.status!==150&&c.status!==200)}}
+      return{naam:A.Title||'Snellader',plaats:A.Town||'',lat:A.Latitude,lon:A.Longitude,kw,kosten:x.UsageCost||'',op:(x.OperatorInfo&&x.OperatorInfo.Title)||'',land:(A.Country&&A.Country.ISOCode)||'',rating:rt.length?rt.reduce((p,q)=>p+q,0)/rt.length:null,nr:rt.length,ok,fout,status:x.StatusTypeID}}).filter(c=>Number.isFinite(c.lat)&&c.status!==100&&c.status!==150&&c.status!==200)}}
   catch(e){return{lijst:[],fout:true}}}
 async function laadstopVoorstel(van,naar,bereik){
   const a=locOf(van),b=locOf(naar);if(!a||!b)return null;const D=hav(a,b)*1.3,maxD=Math.max(10,bereik-20);
   const pos=c=>{const da=hav(a,c)*1.3,db=hav(c,b)*1.3;return{da,omweg:da+db-D}};
   const eigen=eigenLaadplekken().map(c=>({...c,...pos(c)})).filter(c=>c.da<=maxD&&c.omweg<=15);
   const o=await ocmLangs(a,b),vreemd=o.lijst.map(c=>({...c,...pos(c)})).filter(c=>c.da<=maxD&&c.omweg<=15);
-  for(const c of [...eigen,...vreemd]){const q=eigenPrijs(c.naam);if(q){c.prijs=q.pkwh;c.prijsBron='jij betaalde'}else{const v=ocmPrijs(c.kosten);if(v!=null){c.prijs=v;c.prijsBron='volgens Open Charge Map'}}}
+  for(const c of [...eigen,...vreemd]){const q=eigenPrijs(c.naam);if(q){c.prijs=q.pkwh;c.prijsBron='jij betaalde'}else{const v=ocmPrijs(c.kosten);if(v!=null){c.prijs=v;c.prijsBron='volgens Open Charge Map'}else{const t=opTarief((c.op||'')+' '+c.naam,c.land||'NL');if(t){c.prijs=t.p;c.prijsBron='richtprijs '+t.n}}}}
   const sc=c=>(c.rating!=null?(c.rating-3)*1.2:0)+Math.min(3,c.ok*.5)-c.fout*1.5+Math.min(1.5,c.kw/100)-c.omweg*.15-(c.prijs!=null?(c.prijs-.55)*8:0);
   eigen.sort((x,y)=>y.n-x.n||x.da-y.da);vreemd.sort((x,y)=>sc(y)-sc(x));
   return{lijst:[...eigen.slice(0,2),...vreemd.filter(v=>!eigen.some(e=>hav(e,v)<.3)).slice(0,3-Math.min(2,eigen.length))],geenSleutel:o.geenSleutel,fout:o.fout,D}}
