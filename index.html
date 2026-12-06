@@ -498,6 +498,7 @@ a.btn{text-decoration:none}
       <p class="note uitleg">Met een eigen sleutel leest de app de kilometerstand, actieradius en temperatuur van een foto. Je betaalt per foto een fractie van een cent aan Anthropic. Maak een sleutel op console.anthropic.com. De sleutel blijft alleen op deze telefoon en staat niet in de back-up.</p>
       <h3 class="ch">Laadstops</h3>
       <div class="f" style="max-width:520px"><label for="ocmKey">Open Charge Map-sleutel <span class="opt">optioneel</span></label><input id="ocmKey" type="password" autocomplete="off" placeholder="xxxxxxxx-xxxx-…"></div>
+      <div class="acts"><button class="btn small" type="button" id="ocmTest">Sleutel testen</button></div><p class="note" id="ocmMsg" role="status"></p>
       <p class="note uitleg">Is je actieradius te laag voor een afspraak in je agenda, dan stelt de app een laadstop voor. Eerst plekken waar je eerder laadde, daarna snelladers langs de route, gekozen op beoordelingen en meldingen van andere rijders. Voor die snelladers is een gratis sleutel van openchargemap.org nodig (account maken, dan My Profile → My Apps → Register an application). De sleutel blijft alleen op deze telefoon.</p>
       <h3 class="ch">Microsoft 365: Outlook en OneDrive</h3>
       <div class="two" style="max-width:520px">
@@ -2527,7 +2528,14 @@ $('#bakFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev
     const p=b.prefs||{};xlAuto=p.xlAuto!==false;xlDone=p.xlDone||'';if(p.maxPerDay)maxPerDay=p.maxPerDay;cap=p.cap||null;if(p.fab!==undefined)fab=p.fab;if(p.maxr!==undefined)maxr=p.maxr;if(p.remd)remd=p.remd;dismiss=p.dismiss||'';onderhoud=p.onderhoud||[];banden=p.banden!==false;bandenDone=p.bandenDone||'';sdAan=!!p.sdAan;sdPeriodes=p.sdPeriodes||[];if(Array.isArray(p.plekken))initPlekken(p.plekken);auto=p.auto||{};if(p.ladenGrens!=null)ladenGrens=p.ladenGrens;afstanden=p.afstanden||[];
     await savePrefs();await stap(1,1);pr.innerHTML+=' — klaar, de app laadt opnieuw.';setTimeout(()=>location.reload(),600)}catch(e){$('#bakMsg').textContent='Terugzetten lukte niet ('+(e?.code||e?.message||'fout')+').'}});
 if(LOCAL){setTimeout(()=>{if(plekken)geoPlekken()},2500);$('#localSet').classList.remove('hide');$('#apiKey').value=localStorage.getItem('km-key')||'';$('#tempOn').checked=localStorage.getItem('km-temp')!=='uit';
-  $('#ocmKey').value=localStorage.getItem('km-ocm')||'';$('#ocmKey').addEventListener('change',()=>localStorage.setItem('km-ocm',$('#ocmKey').value.trim()));
+  $('#ocmKey').value=localStorage.getItem('km-ocm')||'';$('#ocmKey').addEventListener('change',()=>{localStorage.setItem('km-ocm',$('#ocmKey').value.trim());$('#ocmMsg').textContent=''});
+  $('#ocmTest').addEventListener('click',async()=>{const key=$('#ocmKey').value.trim(),m=$('#ocmMsg');localStorage.setItem('km-ocm',key);if(!key){m.textContent='Vul eerst een sleutel in.';return}
+    const W=werkPlek(),c=W&&hasLoc(W)?W:{lat:51.7955,lon:4.8942};m.innerHTML='<span class="spin"></span>Testen…';
+    try{const r=await fetch('https://api.openchargemap.io/v3/poi/?'+new URLSearchParams({output:'json',key,latitude:c.lat,longitude:c.lon,distance:'15',distanceunit:'KM',minpowerkw:'50',maxresults:'50',compact:'true',verbose:'false'}));
+      if(r.status===401||r.status===403){m.textContent='De sleutel wordt niet geaccepteerd. Controleer of je hem helemaal hebt gekopieerd, zonder spaties.';return}
+      if(!r.ok){m.textContent='Open Charge Map gaf een fout ('+r.status+'). Probeer het later nog eens.';return}
+      const j=await r.json();m.textContent=Array.isArray(j)?`De sleutel werkt. ${j.length} snellader${j.length===1?'':'s'} gevonden binnen 15 km van de zaak.`:'Onverwacht antwoord van Open Charge Map.'}
+    catch(e){m.textContent=navigator.onLine?'Open Charge Map is niet bereikbaar. Probeer het later nog eens.':'Geen internet.'}});
   $('#apiKey').addEventListener('change',()=>{localStorage.setItem('km-key',$('#apiKey').value.trim());window.KM_resetSample&&window.KM_resetSample()});
   $('#tempOn').addEventListener('change',()=>localStorage.setItem('km-temp',$('#tempOn').checked?'aan':'uit'));
   $('#odOn').checked=localStorage.getItem('km-od')==='aan';$('#odMap').value=localStorage.getItem('km-odmap')||'';
