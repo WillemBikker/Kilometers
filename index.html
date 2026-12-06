@@ -23,6 +23,8 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1428);--ink:light-dark(#262626,#eceef3);--mut:light-dark(#5c5c5c,#a3abbd);--line:light-dark(#e0e0e0,#263252);--card:light-dark(#efefef,#141d33);--blue:light-dark(#173370,#7d9be0);--dh:#173370;--acc:#ed6600;--cold:#2eb0de;--err:light-dark(#b3261e,#ff8a80);--errbg:light-dark(#fdecea,#3a1715);--warn:light-dark(#8a4b00,#ffc27a);--warnbg:light-dark(#fff3e0,#3a2610);--ok:light-dark(#1d6b3a,#8fe0a8)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+.note,.sheet p{overflow-wrap:anywhere}
+.prog{height:10px;border-radius:6px;background:var(--line,#e3e6ee);overflow:hidden;margin:8px 0 4px}.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.375 Arial,"Liberation Sans",sans-serif;overflow-x:clip}
 .wrap{max-width:720px;margin:0 auto;padding:0 max(4vw,16px)}
 .top{background:var(--dh);color:#fff;padding:14px 0 30px}
@@ -95,7 +97,7 @@ input.bigin{font:900 30px "Maven Pro",sans-serif;letter-spacing:.02em;color:var(
 .is.e{background:var(--errbg);color:var(--err)}.is.w{background:var(--warnbg);color:var(--warn)}
 .is .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .acts2{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center}
-.acts2 .r{display:flex;gap:10px;margin-left:auto}
+.acts2 .r{display:flex;gap:10px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:6px}
 @keyframes sp{to{transform:rotate(1turn)}}
 .hide{display:none!important}
@@ -2357,7 +2359,7 @@ async function leesBak(f){let t='';try{t=bakTekst(await f.arrayBuffer())}catch(e
   if(b&&b.app==='kilometerregistratie'&&!Array.isArray(b.entries)&&b.data&&Array.isArray(b.data.entries))b={...b.data,app:'kilometerregistratie'};
   if(!b||b.app!=='kilometerregistratie'||!Array.isArray(b.entries))return{fout:`${naam} is geen back-upbestand van deze app.`};
   return{b}}
-$('#bakFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;let b;
+$('#bakFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;let b;$('#bakMsg').textContent='Bestand lezen…';
   {const r=await leesBak(f);if(r.fout){$('#bakMsg').textContent=r.fout;return}b=r.b}
   if(b.type==='aanvulling'){const[lo,hi]=b.tussen||[],A=entries.find(x=>x.stand===lo&&!x.geschat),B=entries.find(x=>x.stand===hi&&!x.geschat);
     if(!A||!B){$('#bakMsg').textContent=`Dit bestand hoort tussen de standen ${fmt(lo)} en ${fmt(hi)}, maar die staan niet allebei in de app. Importeer eerst je oude kilometerbon.`;return}
@@ -2366,10 +2368,15 @@ $('#bakFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev
     if(ok!=='ja')return;if(b.vervangt){for(const e of entries.filter(x=>x[b.vervangt]&&!ids.has(x.id)))await store.remove(e.id)}if(store.putMany)await store.putMany(b.entries);else for(const e of b.entries)await store.put(e);
     $('#bakMsg').textContent=`${b.entries.length} geschatte standen toegevoegd. Bekijk ze bij Ritten en pas aan wat niet klopt.`;return}
   const ok=await new Promise(res=>askDialog('Back-up terugzetten?',`Het bestand van ${b.gemaakt?fdate(b.gemaakt.slice(0,10)):'onbekende datum'} bevat ${b.entries.length} standen. Wat nu in de app staat (${entries.length} standen) wordt vervangen.`,[{label:'Annuleren',fn:()=>res('nee')},{label:'Terugzetten',primary:true,fn:()=>res('ja')}]));
-  if(ok!=='ja')return;$('#bakMsg').textContent='Bezig met terugzetten…';
-  try{const old=entries.map(x=>x.id),nw=new Set(b.entries.map(x=>x.id));for(const id of old)if(!nw.has(id))await store.remove(id);for(const e of b.entries)await store.put(e);
+  if(ok!=='ja'){$('#bakMsg').textContent='';return}
+  const pr=$('#bakMsg'),stap=async(n,N)=>{const pc=Math.round(n/N*100);pr.innerHTML=`<div class="prog" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pc}%"></i></div>Terugzetten… ${pc}%`;await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))};
+  try{await stap(0,1);const old=entries.map(x=>x.id),nw=new Set(b.entries.map(x=>x.id));
+    if(store.load&&store.dump){const D=store.dump(),t=Date.now(),del={...(D.del||{})};for(const id of old)if(!nw.has(id))del[id]=t;await stap(1,3);
+      store.load({entries:b.entries.map(e=>({...e,mt:t})),del,prefsT:t,prefs:D.prefs});await stap(2,3)}
+    else{const weg=old.filter(id=>!nw.has(id)),N=weg.length+b.entries.length||1;let n=0;
+      for(const id of weg){await store.remove(id);if(++n%5===0)await stap(n,N)}for(const e of b.entries){await store.put(e);if(++n%5===0)await stap(n,N)}}
     const p=b.prefs||{};xlAuto=p.xlAuto!==false;xlDone=p.xlDone||'';if(p.maxPerDay)maxPerDay=p.maxPerDay;cap=p.cap||null;if(p.fab!==undefined)fab=p.fab;if(p.maxr!==undefined)maxr=p.maxr;if(p.remd)remd=p.remd;dismiss=p.dismiss||'';onderhoud=p.onderhoud||[];banden=p.banden!==false;bandenDone=p.bandenDone||'';sdAan=!!p.sdAan;sdPeriodes=p.sdPeriodes||[];if(Array.isArray(p.plekken))initPlekken(p.plekken);auto=p.auto||{};if(p.ladenGrens!=null)ladenGrens=p.ladenGrens;afstanden=p.afstanden||[];
-    await savePrefs();location.reload()}catch(e){$('#bakMsg').textContent='Terugzetten lukte niet ('+(e?.code||e?.message||'fout')+').'}});
+    await savePrefs();await stap(1,1);pr.innerHTML+=' — klaar, de app laadt opnieuw.';setTimeout(()=>location.reload(),600)}catch(e){$('#bakMsg').textContent='Terugzetten lukte niet ('+(e?.code||e?.message||'fout')+').'}});
 if(LOCAL){setTimeout(()=>{if(plekken)geoPlekken()},2500);$('#localSet').classList.remove('hide');$('#apiKey').value=localStorage.getItem('km-key')||'';$('#tempOn').checked=localStorage.getItem('km-temp')!=='uit';
   $('#apiKey').addEventListener('change',()=>{localStorage.setItem('km-key',$('#apiKey').value.trim());window.KM_resetSample&&window.KM_resetSample()});
   $('#tempOn').addEventListener('change',()=>localStorage.setItem('km-temp',$('#tempOn').checked?'aan':'uit'));
