@@ -357,6 +357,12 @@ a.btn{text-decoration:none}
       <div class="fig" id="g15" style=height:220px><svg role="img" aria-label="Aantal laadmomenten per maand op de zaak en onderweg"></svg></div>
       <p class="note uitleg">Een laadmoment telt als "op de zaak" als je vertrok vanaf de zaak met "Geladen" aangevinkt. Laden bij een andere plek of een laadstop die in de route staat, telt als onderweg.</p>
     </div>
+    <div class="gcard" id="c_g16">
+      <div class="gh"><div><h3>Laadkosten onderweg</h3><p class="gsub">Wat je per maand betaalde aan laadpalen</p></div><div class="kpi" id="k_g16"></div></div>
+      <div class="fig" id="g16" style=height:200px><svg role="img" aria-label="Laadkosten onderweg per maand"></svg></div>
+      <p class="note dyn" id="paalNote"></p>
+      <p class="note uitleg">Vink bij een rit "Geladen" aan en vul onder Meer details de kosten in, en als je het weet het aantal kWh en de laadpaal. Met kWh erbij rekent de app je prijs per kWh uit en gebruikt hij die bij het kiezen van een laadstop.</p>
+    </div>
     <div class="gcard" id="c_g13">
       <div class="gh"><div><h3>Laadgedrag</h3><p class="gsub">Bij welke actieradius je gaat laden</p></div><div class="kpi" id="k_g13"></div></div>
       <div class="fig" id="g13" style=height:210px><svg role="img" aria-label="Aantal laadmomenten per actieradius vóór het laden"></svg></div>
@@ -411,7 +417,12 @@ a.btn{text-decoration:none}
  <div data-tab="plekken" hidden>
   <section>
       <h2>Plekken</h2>
-      <div class="gnav" role="tablist" aria-label="Plekken of ritten"><button type="button" data-ptab="plek" aria-selected="true">Plekken</button><button type="button" data-ptab="rit" aria-selected="false">Ritten</button></div>
+      <div class="gnav" role="tablist" aria-label="Plekken of ritten"><button type="button" data-ptab="plek" aria-selected="true">Plekken</button><button type="button" data-ptab="rit" aria-selected="false">Ritten</button><button type="button" data-ptab="paal" aria-selected="false">Laadpalen</button></div>
+     <div data-pt="paal" hidden>
+      <p class="note uitleg" style="margin-top:0">Waar je laadde, hoe vaak, en wat het kostte. Een laadmoment komt hier als je bij een rit "Geladen" aanvinkt; vul je de laadpaal, de kosten en het aantal kWh in, dan rekent de app de prijs per kWh uit. Laadstops die alleen in de route staan (bijvoorbeeld uit de aangevulde ritten) tellen mee zonder kosten.</p>
+      <div class="kpi" id="lpSum" style="text-align:left;margin:0 0 6px"></div>
+      <div class="list" id="lpList"></div>
+     </div>
      <div data-pt="rit" hidden>
       <p class="note uitleg" style="margin-top:0">Alle ritten die je hebt gereden, samengevoegd per route: hoe vaak, hoeveel kilometer gemiddeld en de kortste en langste keer. De app gebruikt dit om bij een nieuwe rit te controleren of de kilometers kloppen.</p>
       <div class="fbar" style="margin:0 0 10px"><input id="rtZoek" type="search" placeholder="Zoek een plek" autocomplete="off" style="flex:1;min-width:0"><select id="rtSort" aria-label="Sorteren"><option value="n">Vaakst gereden</option><option value="km">Meeste km per rit</option><option value="laatst">Laatst gereden</option><option value="az">Op naam</option></select></div>
@@ -573,6 +584,14 @@ a.btn{text-decoration:none}
       <div class="f"><label for="fWeg">Vooral gereden op</label><select id="fWeg"><option value="">Onbekend</option><option>Snelweg</option><option>Buitenweg</option><option>Stad</option><option>Gemengd</option></select></div>
     </div>
     <label class="chk"><input type="checkbox" id="fLaden"> Geladen <span class="opt">(voor of tijdens deze rit)</span></label>
+    <div id="laadBox" class="hide" style="margin:4px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px">
+      <div class="two">
+        <div class="f"><label for="fKost">Laadkosten (€)</label><input id="fKost" inputmode="decimal" autocomplete="off" placeholder="bijv. 18,40"></div>
+        <div class="f"><label for="fKwh">Geladen (kWh) <span class="opt">optioneel</span></label><input id="fKwh" inputmode="decimal" autocomplete="off" placeholder="bijv. 32"></div>
+      </div>
+      <div class="f"><label for="fPaal">Laadpaal <span class="opt">optioneel</span></label><input id="fPaal" autocomplete="off" placeholder="bijv. Fastned Venlo" list="paalList"><datalist id="paalList"></datalist></div>
+      <p class="note" style="margin:0">Laadde je op de zaak, laat de kosten dan leeg.</p>
+    </div>
     <div id="sdHome">
     <label class="chk" id="sdLab"><input type="checkbox" id="fSd"> Privérit tijdens SLA <span class="opt">(deze rit)</span></label>
     </div>
@@ -808,6 +827,28 @@ fig('#g12',(W,H)=>{
   kpi('g12',`${String(bh).padStart(2,'0')}–${String(bh+1).padStart(2,'0')} uur<small>meeste km bij aankomst</small>`);
   return out;
 });
+/* ---------- laadkosten ---------- */
+function laadBoxUpd(d){const on=$('#fLaden').checked||!!(d&&d.ladenVoor);$('#laadBox').classList.toggle('hide',!on);
+  if(on){const P=[...new Set(entries.filter(e=>e.laadPaal).map(e=>e.laadPaal))];$('#paalList').innerHTML=P.map(x=>`<option value="${esc(x)}">`).join('')}}
+function laadKostenLijst(){const out=[],s=lastS;for(let i=1;i<s.length;i++){const e=s[i];if(num(e.laadKost)==null)continue;out.push({e,m:e.datum.slice(0,7),eur:num(e.laadKost),kwh:num(e.laadKwh),paal:e.laadPaal||''})}return out}
+function paalPrijzen(){const m={};for(const x of laadKostenLijst()){if(!x.paal||!(x.kwh>0))continue;const k=fold(x.paal),q=m[k]=m[k]||{naam:x.paal,eur:0,kwh:0,n:0};q.eur+=x.eur;q.kwh+=x.kwh;q.n++}
+  for(const q of Object.values(m))q.pkwh=q.eur/q.kwh;return m}
+function eigenPrijs(naam){const P=paalPrijzen(),f=fold(naam||'');if(!f)return null;for(const q of Object.values(P)){const g=fold(q.naam);if(g.length>=4&&(f.includes(g)||g.includes(f)))return q}return null}
+function ocmPrijs(t){const m=/(\d+[.,]\d{1,3})\s*(?:€|eur(?:o)?)?\s*(?:\/|per|p\/)\s*kwh/i.exec(String(t||''))||/(?:€|eur)\s*(\d+[.,]\d{1,3})\s*(?:\/|per)?\s*kwh/i.exec(String(t||''));if(!m)return null;const v=parseFloat(m[1].replace(',','.'));return v>0.05&&v<2?v:null}
+const eur=v=>'€ '+v.toLocaleString('nl-NL',{minimumFractionDigits:2,maximumFractionDigits:2});
+fig('#g16',(W,H)=>{
+  const L=laadKostenLijst();if(!L.length)return empty(W,H,'Nog geen laadkosten ingevuld');
+  const ms=[...new Set(L.map(x=>x.m))].sort().slice(-12),per=ms.map(m=>L.filter(x=>x.m===m).reduce((a,x)=>a+x.eur,0));
+  const jr=L.filter(x=>x.m.startsWith(yr())),tj=jr.reduce((a,x)=>a+x.eur,0),kk=jr.filter(x=>x.kwh>0),pk=kk.length?kk.reduce((a,x)=>a+x.eur,0)/kk.reduce((a,x)=>a+x.kwh,0):null;
+  kpi('g16',`${eur(tj)}<small>dit jaar · ${jr.length}× geladen${pk!=null?' · gem. '+eur(pk)+'/kWh':''}</small>`);
+  const mx=Math.max(...per),P={l:44,r:6,t:18,b:26},iw=W-P.l-P.r,ih=H-P.t-P.b,tk=ticks(mx),bw=iw/ms.length,g=Math.max(3,Math.min(14,bw*.3));
+  let out=grid(W,H,P,tk,v=>'€'+fmt(v));
+  per.forEach((v,i)=>{const h=ih*v/tk.top,x=P.l+bw*i+g/2,y=P.t+ih-h,n=L.filter(q=>q.m===ms[i]).length;out+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw-g).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="var(--acc)"><title>${esc(mlab(ms[i],true)+': '+eur(v)+' ('+n+'× geladen)')}</title></rect>`;
+    if(ms.length<=6)out+=T(x+(bw-g)/2,y-5,'€'+Math.round(v),'middle','var(--ink)',600);if(ms.length<=8||i%2===0)out+=T(P.l+bw*(i+.5),H-P.b+16,mlab(ms[i]),'middle')});
+  return out;
+});
+function renderPaalNote(){const el=$('#paalNote');if(!el)return;const P=Object.values(paalPrijzen()).sort((a,b)=>a.pkwh-b.pkwh);
+  el.innerHTML=P.length?'<b>Wat je betaalde per laadpaal</b><br>'+P.slice(0,6).map(q=>`${esc(q.naam)}: ${eur(q.pkwh)}/kWh (${q.n}×)`).join('<br>'):''}
 function laadPlekken(){const s=lastS,out=[];let p=null;
   for(const e of s){if(p){const vl=e.van||p.loc,ls=(String(e.route||'').match(/laadstop/gi)||[]).length;
       if(e.laden||e.ladenVoor){const w=isWerk(vl)?'zaak':vl&&catOf(vl)==='Thuis'?'thuis':'onderweg';out.push({m:e.datum.slice(0,7),w})}
@@ -1420,13 +1461,29 @@ $('#tlFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.
 let ptab='plek';
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-ptab]');if(!b)return;ptab=b.dataset.ptab;
   document.querySelectorAll('[data-ptab]').forEach(x=>x.setAttribute('aria-selected',String(x===b)));document.querySelectorAll('[data-pt]').forEach(x=>x.hidden=x.dataset.pt!==ptab);
-  if(ptab==='rit')renderRoutes();else if(typeof renderMap==='function'&&LOCAL)setTimeout(renderMap,50)});
+  if(ptab==='rit')renderRoutes();else if(ptab==='paal')renderPalen();else if(typeof renderMap==='function'&&LOCAL)setTimeout(renderMap,50)});
 function routeData(){const G={};
   for(const x of ritten(lastS)){if(x.gat)continue;const vn=x.vl&&(x.vl.plekId&&plekBy(x.vl.plekId)?plekBy(x.vl.plekId).naam:x.vl.naam)||'?',nn=x.e.loc&&(x.e.loc.plekId&&plekBy(x.e.loc.plekId)?plekBy(x.e.loc.plekId).naam:x.e.loc.naam)||'?',via=String(x.e.route||'').trim();
     const k=vn+'\u0001'+nn+'\u0001'+via.toLowerCase(),g=G[k]=G[k]||{van:vn,naar:nn,via,km:[],laatst:'',geschat:0,soort:{}};
     g.km.push(x.km);if(x.e.datum>g.laatst)g.laatst=x.e.datum;if(x.e.kmGeschat)g.geschat++;g.soort[x.soort]=(g.soort[x.soort]||0)+1}
   return Object.values(G).map(g=>{const n=g.km.length,sum=g.km.reduce((a,b)=>a+b,0),so=Object.entries(g.soort).sort((a,b)=>b[1]-a[1])[0];
     return{...g,n,gem:Math.round(sum/n),min:Math.min(...g.km),max:Math.max(...g.km),tot:sum,hoofd:so?so[0]:''}})}
+function paalData(){const s=lastS,G={};let p=null;
+  const add=(k,naam,soort,e,x)=>{const g=G[k]=G[k]||{naam,soort,n:0,eur:0,nEur:0,kwh:0,nKwh:0,eurK:0,laatst:'',eerst:''};g.n++;if(e.datum>g.laatst)g.laatst=e.datum;if(!g.eerst||e.datum<g.eerst)g.eerst=e.datum;
+    if(x&&num(x.laadKost)!=null){g.eur+=num(x.laadKost);g.nEur++;if(num(x.laadKwh)>0){g.kwh+=num(x.laadKwh);g.nKwh++;g.eurK+=num(x.laadKost)}}};
+  for(const e of s){if(p&&!e.geschat){const vl=e.van||p.loc;
+      if(e.laden||e.ladenVoor){if(isWerk(vl)&&!e.laadPaal)add('zaak','Op de zaak','zaak',e,e);else if(vl&&catOf(vl)==='Thuis'&&!e.laadPaal)add('thuis','Thuis','thuis',e,e);
+        else{const nm=e.laadPaal||(vl&&vl.naam)||'Onbekende laadpaal';add('p:'+fold(nm),nm,'onderweg',e,e)}}
+      for(const m of String(e.route||'').matchAll(/([^,()]+?)\s*\(laadstop\)/gi)){const nm=m[1].replace(/^via\s+/i,'').trim();if(nm)add('p:'+fold(nm),nm,'onderweg',e,null)}}
+    if(!e.geschat||e.import_tijdlijn)p=e}
+  return Object.values(G)}
+function renderPalen(){const el=$('#lpList');if(!el||ptab!=='paal')return;const L=paalData().sort((a,b)=>(a.soort==='zaak'?-1:0)-(b.soort==='zaak'?-1:0)||b.n-a.n);
+  const tot=L.reduce((a,g)=>a+g.n,0),eu=L.reduce((a,g)=>a+g.eur,0),z=L.find(g=>g.soort==='zaak');
+  $('#lpSum').innerHTML=tot?`${fmt(tot)}<small> laadmomenten${z?` · ${Math.round(z.n/tot*100)}% op de zaak`:''}${eu?` · ${eur(eu)} betaald`:''}</small>`:'';
+  el.innerHTML=L.length?L.map(g=>{const pk=g.kwh>0?g.eurK/g.kwh:null;
+    return `<div class="orow"><div><b>${esc(g.naam)}</b><span class="tag">${esc(g.soort==='zaak'?'zaak':g.soort)}</span><div class="meta">${g.n}× geladen · laatst ${esc(fdate(g.laatst))}${g.n>1?' · sinds '+esc(fdate(g.eerst)):''}${g.nKwh?` · gem. ${fmt(Math.round(g.kwh/g.nKwh))} kWh per keer`:''}${g.nEur&&g.nEur<g.n&&g.soort==='onderweg'?` · kosten van ${g.nEur} van de ${g.n} keer bekend`:''}</div></div>
+      <div style="text-align:right;white-space:nowrap">${g.nEur?`<b style="font-size:18px">${eur(g.eur)}</b><small style="display:block;color:var(--mut)">${pk!=null?eur(pk)+'/kWh':'totaal'}</small>`:`<small style="color:var(--mut)">${g.soort==='onderweg'?'geen kosten<br>ingevuld':''}</small>`}</div></div>`}).join('')
+    :'<div class="empty">Nog geen laadmomenten. Vink bij een rit "Geladen" aan.</div>'}
 function renderRoutes(){const el=$('#rtList');if(!el||ptab!=='rit')return;const q=fold($('#rtZoek').value.trim()),so=$('#rtSort').value;
   let L=routeData();const totN=L.reduce((a,g)=>a+g.n,0);
   if(q)L=L.filter(g=>fold(g.van+' '+g.naar+' '+g.via).includes(q));
@@ -1637,7 +1694,7 @@ function ladenCheck(d){
 $('#ritBox').addEventListener('click',ev=>{const b=ev.target.closest('[data-rit]');if(!b||!draft)return;const d=draft;
   const lr=b.dataset.rit;
   if(lr==='lvoor'){d.ladenVoor=true;d.ladenAntw='voor';$('#fStartRad').value='';updIssues();setTimeout(()=>{showField('fStartRad');$('#fStartRad').scrollIntoView({block:'center'});$('#fStartRad').focus()},30);return}
-  if(lr==='londerweg'){d.ladenAntw='onderweg';$('#fLaden').checked=true;d.ladenHand=true;$('#fRad').value='';d.radAutoVal=null;updIssues();setTimeout(()=>{$('#fRad').scrollIntoView({block:'center'});$('#fRad').focus()},30);return}
+  if(lr==='londerweg'){d.ladenAntw='onderweg';$('#fLaden').checked=true;d.ladenHand=true;d.laden=true;laadBoxUpd(d);$('#moreBox').open=true;$('#fRad').value='';d.radAutoVal=null;updIssues();setTimeout(()=>{$('#fRad').scrollIntoView({block:'center'});$('#fRad').focus()},30);return}
   if(lr==='lnee'){d.ladenAntw='nee';updIssues();return}
   if(b.dataset.rit==='van'){d.vanTerug=d.plekStap&&d.plekStap!=='kiesvan'?d.plekStap:'klaar';d.plekStap='kiesvan'}
   else{d.plekStap='kies'}
@@ -1831,7 +1888,7 @@ function renderEff(s){
     :'<div class="empty">Voer twee ritten in met de actieradius erbij (zonder te laden ertussen), dan zie je hier hoe efficiënt je rijdt.</div>';
 }
 function render(){try{renderXlCard()}catch(e){}try{renderStilSum()}catch(e){}
-  const s=withDiffs(),last=s[s.length-1];lastS=s;renderEff(s);renderBat(s);renderStyle(s);renderSuggest(s);renderRemind(s);renderOnderhoud();renderMonth();renderSd();renderPlekList();renderTrips();try{renderRoutes()}catch(e){}try{renderRond()}catch(e){}fillXlPer();redrawFigs();renderCmpNote();
+  const s=withDiffs(),last=s[s.length-1];lastS=s;renderEff(s);renderBat(s);renderStyle(s);renderSuggest(s);renderRemind(s);renderOnderhoud();renderMonth();renderSd();renderPlekList();renderTrips();try{renderPaalNote()}catch(e){}try{renderRoutes()}catch(e){}try{renderPalen()}catch(e){}try{renderRond()}catch(e){}fillXlPer();redrawFigs();renderCmpNote();
   const digits=last?String(Math.round(last.stand)).padStart(6,'0'):'000000';
   $('#odo').innerHTML=[...digits].map((c,i)=>`<span class="roll" style="animation-delay:${i*40}ms">${esc(c)}</span>`).join('')+'<span class="u">km</span>';
   $('#since').textContent=last?`Laatste stand op ${fdate(last.datum)}`:'Nog geen stand vastgelegd.';
@@ -1864,7 +1921,7 @@ function openSheet(d,blob){
   const src=blob?(previewUrl=URL.createObjectURL(blob)):d.fotoId?BLOB+encodeURIComponent(d.fotoId):null;
   $('#ph').innerHTML=src?`<img alt="Foto van de teller" src="${esc(src)}">`:'Geen foto';$('#ph').classList.toggle('hide',!src);$('#photoAdd').classList.toggle('hide',!!src||!!d.id);
   $('#fStand').value=d.stand?String(d.stand):'';$('#fDate').value=d.datum;$('#fOms').value=d.omschrijving||'';
-  $('#fTijd').value=d.tijd||'';$('#fRad').value=num(d.radius)!=null?String(d.radius):'';{const pr=prevByTime(d);$('#fStartRad').value=num(d.startRadius)!=null?String(d.startRadius):pr&&num(pr.radius)!=null?String(pr.radius):''}$('#fTemp').value=num(d.temp)!=null?String(d.temp).replace('.',','):'';$('#fAccu').value=num(d.accu)!=null?String(d.accu):'';$('#fLaden').checked=!!d.laden;$('#fSd').checked=!!d.sd;$('#fAnder').checked=!!d.ander;$('#fProj').value=d.project||'';$('#fBest').value=d.bestuurder||'';$('#anderBox').classList.toggle('hide',!d.ander);$('#moreBox').open=!!d.ander||!!d.project;$('#fWeg').value=d.id?(d.weg||''):'';$('#fReden').value='';$('#redenBox').classList.toggle('hide',!d.id);
+  $('#fTijd').value=d.tijd||'';$('#fRad').value=num(d.radius)!=null?String(d.radius):'';{const pr=prevByTime(d);$('#fStartRad').value=num(d.startRadius)!=null?String(d.startRadius):pr&&num(pr.radius)!=null?String(pr.radius):''}$('#fTemp').value=num(d.temp)!=null?String(d.temp).replace('.',','):'';$('#fAccu').value=num(d.accu)!=null?String(d.accu):'';$('#fLaden').checked=!!d.laden;$('#fKost').value=num(d.laadKost)!=null?String(d.laadKost).replace('.',','):'';$('#fKwh').value=num(d.laadKwh)!=null?String(d.laadKwh).replace('.',','):'';$('#fPaal').value=d.laadPaal||'';laadBoxUpd(d);$('#fSd').checked=!!d.sd;$('#fAnder').checked=!!d.ander;$('#fProj').value=d.project||'';$('#fBest').value=d.bestuurder||'';$('#anderBox').classList.toggle('hide',!d.ander);$('#moreBox').open=!!d.ander||!!d.project;$('#fWeg').value=d.id?(d.weg||''):'';$('#fReden').value='';$('#redenBox').classList.toggle('hide',!d.id);
   $('#corrHist').innerHTML=(d.correcties||[]).map(c=>'Eerder gecorrigeerd op '+esc(c.op)+': '+c.wijz.map(w=>esc(w.veld)+' '+esc(fv(w.van))+' naar '+esc(fv(w.naar))).join(', ')+(c.reden?' ('+esc(c.reden)+')':'')).join('<br>');
   $('#fLoc').value=d.loc&&d.loc.naam||'';$('#fRoute').value=d.route||'';
   $('#status').textContent=d.geschat?'Dit is een geschatte stand (verdeeld over een gat). Pas hem aan als je de echte stand weet; dan telt hij als echte stand.':'';$('#status').className='status'+(d.geschat?' w':'');
@@ -1967,7 +2024,7 @@ function syncDraft(){
   if((v||0)!==(draft.stand||0)||dt!==draft.datum||(isNaN(rv)?null:rv)!==num(draft.radius))draft.akkoord=[];
   const tv=parseFloat(($('#fTemp').value.match(/-?\d+([.,]\d+)?/)||[''])[0].replace(',','.'));draft.temp=isNaN(tv)?null:Math.round(tv*10)/10;
   {const sr=parseInt($('#fStartRad').value.replace(/\D/g,''),10),pr=prevByTime(draft),p0=pr?num(pr.radius):null;draft.startRadius=!isNaN(sr)&&sr!==p0?sr:null}
-  draft.radius=isNaN(rv)?null:rv;draft.accu=isNaN(av)?null:av;draft.tijd=$('#fTijd').value;draft.laden=$('#fLaden').checked;draft.weg=$('#fWeg').value;draft.sd=$('#fSd').checked;draft.ander=$('#fAnder').checked;draft.project=$('#fProj').value.trim();draft.bestuurder=draft.ander?$('#fBest').value.trim():'';draft.reden=$('#fReden').value.trim();
+  draft.radius=isNaN(rv)?null:rv;draft.accu=isNaN(av)?null:av;draft.tijd=$('#fTijd').value;draft.laden=$('#fLaden').checked;{const pk=v=>{const x=parseFloat(String(v).replace(/\s|€/g,'').replace(',','.'));return isNaN(x)?null:x};draft.laadKost=pk($('#fKost').value);draft.laadKwh=pk($('#fKwh').value);draft.laadPaal=$('#fPaal').value.trim()}draft.weg=$('#fWeg').value;draft.sd=$('#fSd').checked;draft.ander=$('#fAnder').checked;draft.project=$('#fProj').value.trim();draft.bestuurder=draft.ander?$('#fBest').value.trim():'';draft.reden=$('#fReden').value.trim();
   draft.stand=isNaN(v)?null:v;draft.datum=dt;draft.soort='Zakelijk';draft.omschrijving=$('#fOms').value.trim();draft.route=$('#fRoute').value.trim();
   const ln=$('#fLoc').value.trim(),l=draft.loc;
   const pk=ln&&(plekken||[]).find(p=>p.naam.toLowerCase()===ln.toLowerCase());
@@ -2029,7 +2086,7 @@ function updIssues(){
 $('#fRoute').addEventListener('input',()=>{if(draft){draft.routeHand=true;draft.routeAuto=false}});
 $('#fTemp').addEventListener('input',updIssues);
 ['#fRad','#fAccu'].forEach(s=>$(s).addEventListener('input',()=>{autoLaden();updIssues()}));
-$('#fLaden').addEventListener('change',()=>{draft.ladenHand=true;updIssues()});
+$('#fLaden').addEventListener('change',()=>{draft.ladenHand=true;updIssues();laadBoxUpd(draft)});
 $('#fProj').addEventListener('input',()=>{if(draft){draft.projAutoVal=null;updIssues()}});
 $('#fWeg').addEventListener('change',()=>{if(draft){draft.wegHand=true;updIssues()}});
 $('#fSd').addEventListener('change',updIssues);
@@ -2075,7 +2132,7 @@ $('#save').onclick=async()=>{
   const d=draft,b=$('#save');b.disabled=true;b.textContent='Opslaan…';
   try{
     if(d.blob&&assets){try{const r=await assets.upload(d.blob);d.fotoId=r.id}catch(e){}}
-    const rec={id:d.id||('s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),datum:d.datum,stand:d.stand,soort:d.soort,omschrijving:d.omschrijving||'',fotoId:d.fotoId||null,ai:d.ai||null,akkoord:d.akkoord||[],t:d.t||Date.now(),route:d.route||'',fotoTijd:d.fotoTijd||null,tijd:d.tijd||'',radius:num(d.radius),startRadius:num(d.startRadius),temp:num(d.temp),accu:num(d.accu),laden:!!d.laden,ladenVoor:!!d.ladenVoor&&!d.laden,sd:!!d.sd,ander:!!d.ander,project:d.project||'',...(d.stil?{stil:d.stil}:{}),...(LOCAL&&num(d.temp)==null&&localStorage.getItem('km-temp')!=='uit'&&!d.id?{tempTodo:true}:{}),...(LOCAL&&!d.project&&!d.id&&window.KM_ms&&window.KM_ms.config().client?{agTodo:true}:{}),bestuurder:d.ander?(d.bestuurder||''):'',weg:d.weg||'',van:d.van?{naam:d.van.naam,plekId:d.van.plekId||null,lat:hasLoc(d.van)?d.van.lat:null,lon:hasLoc(d.van)?d.van.lon:null,bron:d.van.bron||null,exact:!!d.van.exact}:null,
+    const rec={id:d.id||('s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),datum:d.datum,stand:d.stand,soort:d.soort,omschrijving:d.omschrijving||'',fotoId:d.fotoId||null,ai:d.ai||null,akkoord:d.akkoord||[],t:d.t||Date.now(),route:d.route||'',fotoTijd:d.fotoTijd||null,tijd:d.tijd||'',radius:num(d.radius),startRadius:num(d.startRadius),temp:num(d.temp),accu:num(d.accu),laden:!!d.laden,ladenVoor:!!d.ladenVoor&&!d.laden,...((d.laden||d.ladenVoor)&&num(d.laadKost)!=null?{laadKost:num(d.laadKost)}:{}),...((d.laden||d.ladenVoor)&&num(d.laadKwh)!=null?{laadKwh:num(d.laadKwh)}:{}),...((d.laden||d.ladenVoor)&&d.laadPaal?{laadPaal:d.laadPaal}:{}),sd:!!d.sd,ander:!!d.ander,project:d.project||'',...(d.stil?{stil:d.stil}:{}),...(LOCAL&&num(d.temp)==null&&localStorage.getItem('km-temp')!=='uit'&&!d.id?{tempTodo:true}:{}),...(LOCAL&&!d.project&&!d.id&&window.KM_ms&&window.KM_ms.config().client?{agTodo:true}:{}),bestuurder:d.ander?(d.bestuurder||''):'',weg:d.weg||'',van:d.van?{naam:d.van.naam,plekId:d.van.plekId||null,lat:hasLoc(d.van)?d.van.lat:null,lon:hasLoc(d.van)?d.van.lon:null,bron:d.van.bron||null,exact:!!d.van.exact}:null,
       loc:d.loc&&(hasLoc(d.loc)||d.loc.naam)?{naam:d.loc.naam||'',lat:hasLoc(d.loc)?d.loc.lat:null,lon:hasLoc(d.loc)?d.loc.lon:null,bron:d.loc.bron||null,plekId:d.loc.plekId||null,exact:!!d.loc.exact}:null};
     {const o=d.id&&entries.find(x=>x.id===d.id),df=corrDiffs({...rec,id:d.id});rec.correcties=[...((o&&o.correcties)||[])];
       if(o&&df.length)rec.correcties.push({op:fdate(today())+' '+nowTime(),wijz:df,reden:d.reden||''})}
@@ -2236,19 +2293,20 @@ async function ocmLangs(a,b){const key=LOCAL?localStorage.getItem('km-ocm')||'':
     const j=await (await fetch(u)).json();
     return{lijst:(j||[]).map(x=>{const A=x.AddressInfo||{},C=x.UserComments||[],rt=C.map(c=>c.Rating).filter(v=>v>0),ok=C.filter(c=>c.CheckinStatusTypeID===10||c.CheckinStatusTypeID===15).length,fout=C.filter(c=>[20,30,40,50].includes(c.CheckinStatusTypeID)).length;
       const kw=Math.max(0,...(x.Connections||[]).map(c=>c.PowerKW||0));
-      return{naam:A.Title||'Snellader',plaats:A.Town||'',lat:A.Latitude,lon:A.Longitude,kw,rating:rt.length?rt.reduce((p,q)=>p+q,0)/rt.length:null,nr:rt.length,ok,fout,status:x.StatusTypeID}}).filter(c=>Number.isFinite(c.lat)&&c.status!==100&&c.status!==150&&c.status!==200)}}
+      return{naam:A.Title||'Snellader',plaats:A.Town||'',lat:A.Latitude,lon:A.Longitude,kw,kosten:x.UsageCost||'',rating:rt.length?rt.reduce((p,q)=>p+q,0)/rt.length:null,nr:rt.length,ok,fout,status:x.StatusTypeID}}).filter(c=>Number.isFinite(c.lat)&&c.status!==100&&c.status!==150&&c.status!==200)}}
   catch(e){return{lijst:[],fout:true}}}
 async function laadstopVoorstel(van,naar,bereik){
   const a=locOf(van),b=locOf(naar);if(!a||!b)return null;const D=hav(a,b)*1.3,maxD=Math.max(10,bereik-20);
   const pos=c=>{const da=hav(a,c)*1.3,db=hav(c,b)*1.3;return{da,omweg:da+db-D}};
   const eigen=eigenLaadplekken().map(c=>({...c,...pos(c)})).filter(c=>c.da<=maxD&&c.omweg<=15);
   const o=await ocmLangs(a,b),vreemd=o.lijst.map(c=>({...c,...pos(c)})).filter(c=>c.da<=maxD&&c.omweg<=15);
-  const sc=c=>(c.rating!=null?(c.rating-3)*1.2:0)+Math.min(3,c.ok*.5)-c.fout*1.5+Math.min(1.5,c.kw/100)-c.omweg*.15;
+  for(const c of [...eigen,...vreemd]){const q=eigenPrijs(c.naam);if(q){c.prijs=q.pkwh;c.prijsBron='jij betaalde'}else{const v=ocmPrijs(c.kosten);if(v!=null){c.prijs=v;c.prijsBron='volgens Open Charge Map'}}}
+  const sc=c=>(c.rating!=null?(c.rating-3)*1.2:0)+Math.min(3,c.ok*.5)-c.fout*1.5+Math.min(1.5,c.kw/100)-c.omweg*.15-(c.prijs!=null?(c.prijs-.55)*8:0);
   eigen.sort((x,y)=>y.n-x.n||x.da-y.da);vreemd.sort((x,y)=>sc(y)-sc(x));
   return{lijst:[...eigen.slice(0,2),...vreemd.filter(v=>!eigen.some(e=>hav(e,v)<.3)).slice(0,3-Math.min(2,eigen.length))],geenSleutel:o.geenSleutel,fout:o.fout,D}}
 const gmaps=c=>`https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lon}`;
 function laadstopHtml(v){if(!v)return'';const L=v.lijst;
-  let h=L.length?'<b>Laadstop onderweg:</b><ul style="margin:6px 0 0;padding-left:18px">'+L.map(c=>`<li style="margin:0 0 6px"><a href="${gmaps(c)}" target="_blank" rel="noopener">${esc(c.naam)}${c.plaats?', '+esc(c.plaats):''}</a><br><small>${c.eigen?`hier laadde je eerder (${c.n}×)`:[c.kw?Math.round(c.kw)+' kW':'',c.rating!=null?`★ ${c.rating.toLocaleString('nl-NL',{maximumFractionDigits:1})} (${c.nr} beoordeling${c.nr===1?'':'en'})`:'nog geen beoordelingen',c.ok||c.fout?`${c.ok}× gelukt, ${c.fout}× mislukt`:''].filter(Boolean).join(' · ')} · na ${fmt(Math.round(c.da))} km${c.omweg>=1?`, ${fmt(Math.round(c.omweg))} km omrijden`:''}</small></li>`).join('')+'</ul>':'';
+  let h=L.length?'<b>Laadstop onderweg:</b><ul style="margin:6px 0 0;padding-left:18px">'+L.map(c=>`<li style="margin:0 0 6px"><a href="${gmaps(c)}" target="_blank" rel="noopener">${esc(c.naam)}${c.plaats?', '+esc(c.plaats):''}</a><br><small>${c.eigen?`hier laadde je eerder (${c.n}×)${c.prijs!=null?' · '+eur(c.prijs)+'/kWh':''}`:[c.prijs!=null?`${eur(c.prijs)}/kWh (${c.prijsBron})`:'prijs onbekend',c.kw?Math.round(c.kw)+' kW':'',c.rating!=null?`★ ${c.rating.toLocaleString('nl-NL',{maximumFractionDigits:1})} (${c.nr} beoordeling${c.nr===1?'':'en'})`:'nog geen beoordelingen',c.ok||c.fout?`${c.ok}× gelukt, ${c.fout}× mislukt`:''].filter(Boolean).join(' · ')} · na ${fmt(Math.round(c.da))} km${c.omweg>=1?`, ${fmt(Math.round(c.omweg))} km omrijden`:''}</small></li>`).join('')+'</ul>':'';
   if(!L.length&&v.geenSleutel)h+='<small>Vul bij Instellingen een (gratis) Open Charge Map-sleutel in, dan stelt de app hier snelladers met beoordelingen voor.</small>';
   else if(!L.length)h+='<small>Geen geschikte snellader gevonden langs de route.</small>';
   return h}
