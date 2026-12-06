@@ -828,7 +828,7 @@ fig('#g12',(W,H)=>{
   return out;
 });
 /* ---------- laadkosten ---------- */
-function laadBoxUpd(d){const on=$('#fLaden').checked||!!(d&&d.ladenVoor);$('#laadBox').classList.toggle('hide',!on);
+function laadBoxUpd(d){const on=$('#fLaden').checked||!!(d&&d.ladenVoor);$('#laadBox').classList.toggle('hide',!on);if(on&&d&&d===draft&&!d.id)setTimeout(()=>laadAuto(d),0);
   if(on){const P=[...new Set(entries.filter(e=>e.laadPaal).map(e=>e.laadPaal))];$('#paalList').innerHTML=P.map(x=>`<option value="${esc(x)}">`).join('')}}
 function laadKostenLijst(){const out=[],s=lastS;for(let i=1;i<s.length;i++){const e=s[i];if(num(e.laadKost)==null)continue;out.push({e,m:e.datum.slice(0,7),eur:num(e.laadKost),kwh:num(e.laadKwh),paal:e.laadPaal||''})}return out}
 function paalPrijzen(){const m={};for(const x of laadKostenLijst()){if(!x.paal||!(x.kwh>0)||x.e.laadKostGeschat)continue;const k=fold(x.paal),q=m[k]=m[k]||{naam:x.paal,eur:0,kwh:0,n:0};q.eur+=x.eur;q.kwh+=x.kwh;q.n++}
@@ -2088,7 +2088,7 @@ function updIssues(){
 ['#fReden','#fStand','#fDate','#fOms','#fRoute','#fTijd'].forEach(s=>$(s).addEventListener('input',updIssues));
 $('#fRoute').addEventListener('input',()=>{if(draft){draft.routeHand=true;draft.routeAuto=false}});
 $('#fTemp').addEventListener('input',updIssues);
-['#fRad','#fAccu'].forEach(s=>$(s).addEventListener('input',()=>{autoLaden();updIssues()}));
+['#fRad','#fAccu'].forEach(s=>$(s).addEventListener('input',()=>{autoLaden();updIssues();if(draft&&($('#fLaden').checked||draft.ladenVoor))laadBoxUpd(draft)}));
 $('#fLaden').addEventListener('change',()=>{draft.ladenHand=true;updIssues();laadBoxUpd(draft)});
 const ocmCache={};
 async function ocmPrijsBij(c,paal){const key=LOCAL?localStorage.getItem('km-ocm')||'':'';if(!key||!c)return null;const k=c.lat.toFixed(3)+','+c.lon.toFixed(3);
@@ -2097,16 +2097,28 @@ async function ocmPrijsBij(c,paal){const key=LOCAL?localStorage.getItem('km-ocm'
     const best=(L||[]).map(x=>({x,s:sc(x)})).sort((a,b)=>b.s-a.s)[0];if(!best||!best.s)return null;const x=best.x,A=x.AddressInfo||{},op=(x.OperatorInfo&&x.OperatorInfo.Title)||'';
     const v=ocmPrijs(x.UsageCost);if(v!=null)return{p:v,bron:'Open Charge Map: '+(A.Title||op)};
     const t=opTarief(op+' '+(A.Title||''),(A.Country&&A.Country.ISOCode)||'NL');return t?{p:t.p,bron:'richtprijs '+t.n+((A.Country&&A.Country.ISOCode)==='DE'?' in Duitsland':'')}:null}catch(e){return null}}
+function opDeZaak(d,c){const W=werkPlek();if(isWerk(d.loc)||isWerk(d.van)||(!d.van&&isWerk((prevByTime(d)||{}).loc)))return true;return !!(c&&W&&hasLoc(W)&&hav(c,W)<.3)}
+async function laadAuto(d){
+  if(d.kwhHand!==true){const pr=prevByTime(d),rn=parseFloat($('#fRad').value),sr=num(d.startRadius)!=null?num(d.startRadius):pr&&num(pr.radius),km=pr&&d.stand>pr.stand?d.stand-pr.stand:null;
+    if(cap&&maxr&&rn>0&&sr!=null&&km!=null){const voor=sr-km/recentEff(),bij=rn-Math.max(0,voor);
+      if(bij>5){$('#fKwh').value=(Math.round(bij/maxr*cap*1.1*10)/10).toString().replace('.',',');d.kwhHand=false;d.kwhGeschat=true}}}
+  let c=d.gps&&d.gps.c;if(!c){try{c=await getPosC()}catch(e){}}if(draft!==d)return;
+  if(opDeZaak(d,c)){if(d.laadKostGeschat){$('#fKost').value='';d.laadKostGeschat=false}$('#kostNote').textContent='Geladen op de zaak: geen kosten.';return}
+  if(!$('#fPaal').value.trim()&&c){const key=LOCAL?localStorage.getItem('km-ocm')||'':'';if(key){const k=c.lat.toFixed(3)+','+c.lon.toFixed(3)+'n';
+    try{const L=ocmCache[k]||(ocmCache[k]=await (await fetch('https://api.openchargemap.io/v3/poi/?'+new URLSearchParams({output:'json',key,latitude:c.lat,longitude:c.lon,distance:'0.3',distanceunit:'KM',maxresults:'5',compact:'false',verbose:'false'}))).json());
+      const x=(L||[]).filter(x=>x.AddressInfo&&Number.isFinite(x.AddressInfo.Latitude)).sort((a,b)=>hav(c,{lat:a.AddressInfo.Latitude,lon:a.AddressInfo.Longitude})-hav(c,{lat:b.AddressInfo.Latitude,lon:b.AddressInfo.Longitude}))[0];
+      if(x&&draft===d&&!$('#fPaal').value.trim()){const op=(x.OperatorInfo&&x.OperatorInfo.Title)||'',t=x.AddressInfo.Title||'';$('#fPaal').value=(op&&!fold(t).includes(fold(op).split(' ')[0])?op+' ':'')+t;d.paalAuto=true}}catch(e){}}}
+  if(draft===d)kostSchat()}
 function kostSchat(){if(!draft)return;const kw=parseFloat($('#fKwh').value.replace(',','.')),paal=$('#fPaal').value.trim(),n=$('#kostNote');
   if($('#fKost').value&&!draft.laadKostGeschat)return;
   if(!(kw>0)||!paal){if(draft.laadKostGeschat){$('#fKost').value='';draft.laadKostGeschat=false}n.textContent='Laadde je op de zaak, laat de kosten dan leeg.';return}
   const q=eigenPrijs(paal),t=q?null:opTarief(paal,'NL'),pr=q?q.pkwh:t?t.p:null,me=draft;
   if(!q){const c=(me.gps&&me.gps.c)||locOf(me.loc)||locOf(me.van);if(c)ocmPrijsBij(c,paal).then(o=>{if(!o||draft!==me||!me.laadKostGeschat&&$('#fKost').value)return;const kw2=parseFloat($('#fKwh').value.replace(',','.'));if(!(kw2>0)||$('#fPaal').value.trim()!==paal)return;
-    $('#fKost').value=(Math.round(kw2*o.p*100)/100).toFixed(2).replace('.',',');me.laadKostGeschat=true;$('#kostNote').textContent=`Geschat: ${kw2.toLocaleString('nl-NL')} kWh × ${eur(o.p)} (${o.bron}). Pas het aan als je de echte kosten weet.`})}
+    $('#fKost').value=(Math.round(kw2*o.p*100)/100).toFixed(2).replace('.',',');me.laadKostGeschat=true;$('#kostNote').textContent=`${me.paalAuto?'Laadpaal gevonden via je locatie. ':''}Geschat: ${kw2.toLocaleString('nl-NL')} kWh${me.kwhGeschat?' (uit de actieradius)':''} × ${eur(o.p)} (${o.bron}). Pas het aan als je de echte kosten weet.`})}
   if(pr==null){if(draft.laadKostGeschat){$('#fKost').value='';draft.laadKostGeschat=false}n.textContent='Geen prijs bekend voor deze laadpaal; vul de kosten in van de bon of de laadapp.';return}
   $('#fKost').value=(Math.round(kw*pr*100)/100).toFixed(2).replace('.',',');draft.laadKostGeschat=true;
-  n.textContent=`Geschat: ${kw.toLocaleString('nl-NL')} kWh × ${eur(pr)} (${q?'wat je hier eerder betaalde':'richtprijs '+t.n+' in Nederland'}). Pas het aan als je de echte kosten weet.`}
-$('#fKwh').addEventListener('input',kostSchat);$('#fPaal').addEventListener('input',kostSchat);$('#fPaal').addEventListener('change',kostSchat);
+  n.textContent=`${draft.paalAuto?'Laadpaal gevonden via je locatie. ':''}Geschat: ${kw.toLocaleString('nl-NL')} kWh${draft.kwhGeschat?' (uit de actieradius)':''} × ${eur(pr)} (${q?'wat je hier eerder betaalde':'richtprijs '+t.n+' in Nederland'}). Pas het aan als je de echte kosten weet.`}
+$('#fKwh').addEventListener('input',()=>{if(draft){draft.kwhHand=true;draft.kwhGeschat=false}kostSchat()});$('#fPaal').addEventListener('input',()=>{if(draft)draft.paalAuto=false;kostSchat()});$('#fPaal').addEventListener('change',kostSchat);
 $('#fKost').addEventListener('input',()=>{if(draft){draft.laadKostGeschat=false;$('#kostNote').textContent='Laadde je op de zaak, laat de kosten dan leeg.'}});
 $('#fProj').addEventListener('input',()=>{if(draft){draft.projAutoVal=null;updIssues()}});
 $('#fWeg').addEventListener('change',()=>{if(draft){draft.wegHand=true;updIssues()}});
