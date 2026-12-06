@@ -464,7 +464,7 @@ a.btn{text-decoration:none}
   <section id="bakSec">
     <h2>Back-up</h2>
     <p class="note" style="margin-top:0">Maak een back-upbestand van al je ritten, plekken en instellingen, of zet er een terug.</p>
-    <div class="acts"><button class="btn pri" type="button" id="bakSave">Back-up maken</button><label class="btn" for="bakFile">Back-up terugzetten</label><input id="bakFile" type="file" accept=".json,application/json" class="hide"></div>
+    <div class="acts"><button class="btn pri" type="button" id="bakSave">Back-up maken</button><label class="btn" for="bakFile">Back-up terugzetten</label><input id="bakFile" type="file" class="hide"></div>
     <p class="note uitleg" id="bakNote">Het bestand (.json) bevat alles behalve de foto's. Bewaar het bijvoorbeeld in je OneDrive of Google Drive. Met "terugzetten" vervang je wat nu in de app staat door de inhoud van het bestand.</p>
     <p class="note" id="bakMsg" role="status"></p>
     <div id="localSet" class="hide">
@@ -2337,8 +2337,19 @@ if(LOCAL){setTimeout(()=>odSync(),3000);addEventListener('online',()=>setTimeout
 async function bakSave(stil){const data=new TextEncoder().encode(JSON.stringify(bakData())).buffer,fn='Kilometerregistratie_backup_'+today().replace(/-/g,'')+'.json';
   if(!downloads)throw{code:'host_unavailable'};await downloads.save({filename:fn,data});if(LOCAL)localStorage.setItem('km-bak',today());return fn}
 $('#bakSave').addEventListener('click',async()=>{try{const fn=await bakSave();$('#bakMsg').textContent='Back-up opgeslagen: '+fn}catch(e){$('#bakMsg').textContent=e?.code==='declined'?'Opslaan geannuleerd.':'Opslaan lukte niet ('+(e?.code||e?.message||'fout')+').'}});
+async function leesBak(f){let t='';try{t=await f.text()}catch(e){return{fout:`Het bestand "${f.name}" kon niet worden gelezen. Staat het alleen in de cloud? Download het eerst naar je telefoon en probeer het opnieuw.`}}
+  t=t.replace(/^﻿/,'').trim();const naam=`"${f.name}" (${Math.max(1,Math.round(f.size/1024))} kB)`;
+  if(!t)return{fout:`Het bestand ${naam} is leeg. Maak de back-up opnieuw.`};
+  if(t.startsWith('PK'))return{fout:`${naam} is een Excel- of zip-bestand, geen back-up. Een oude kilometerbon importeer je bij Plekken.`};
+  if(t.startsWith('<'))return{fout:`${naam} is een webpagina in plaats van het back-upbestand. Dat gebeurt soms bij downloaden uit OneDrive of mail via een link: open het bestand in de OneDrive-app en kies Downloaden, of stuur het als bijlage.`};
+  let b;try{b=JSON.parse(t)}catch(e){return{fout:`${naam} is geen geldig back-upbestand (het is beschadigd of onvolledig). Maak de back-up opnieuw en zet het bestand over zonder het te openen of te bewerken.`}}
+  if(b&&b.semanticSegments||Array.isArray(b)&&b[0]&&(b[0].visit||b[0].activity))return{fout:`${naam} is je Google Tijdlijn, geen back-up. Die gebruik je bij Plekken → Posities uit Google Tijdlijn.`};
+  if(b&&!b.app&&Array.isArray(b.entries)&&b.entries.every(e=>e&&typeof e.stand==='number'))b.app='kilometerregistratie';
+  if(b&&b.app==='kilometerregistratie'&&!Array.isArray(b.entries)&&b.data&&Array.isArray(b.data.entries))b={...b.data,app:'kilometerregistratie'};
+  if(!b||b.app!=='kilometerregistratie'||!Array.isArray(b.entries))return{fout:`${naam} is geen back-upbestand van deze app.`};
+  return{b}}
 $('#bakFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;let b;
-  try{b=JSON.parse(await f.text());if(!b||b.app!=='kilometerregistratie'||!Array.isArray(b.entries))throw 0}catch(e){$('#bakMsg').textContent='Dit is geen back-upbestand van deze app.';return}
+  {const r=await leesBak(f);if(r.fout){$('#bakMsg').textContent=r.fout;return}b=r.b}
   if(b.type==='aanvulling'){const[lo,hi]=b.tussen||[],A=entries.find(x=>x.stand===lo&&!x.geschat),B=entries.find(x=>x.stand===hi&&!x.geschat);
     if(!A||!B){$('#bakMsg').textContent=`Dit bestand hoort tussen de standen ${fmt(lo)} en ${fmt(hi)}, maar die staan niet allebei in de app. Importeer eerst je oude kilometerbon.`;return}
     const ids=new Set(b.entries.map(x=>x.id)),oud=b.vervangt?entries.filter(x=>x[b.vervangt]&&!ids.has(x.id)):[],tussen=entries.filter(x=>x.stand>lo&&x.stand<hi&&!ids.has(x.id)&&!(b.vervangt&&x[b.vervangt]));

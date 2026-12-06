@@ -49,7 +49,7 @@
   /* ---------- downloaden ---------- */
   var downloads = {
     save: function(o){
-      var blob = o.data instanceof Blob ? o.data : new Blob([o.data]);
+      var blob = o.data instanceof Blob ? o.data : new Blob([o.data], {type: /\.json$/i.test(o.filename||'') ? 'application/json' : 'application/octet-stream'});
       var url = URL.createObjectURL(blob), a = document.createElement('a');
       a.href = url; a.download = o.filename; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function(){ URL.revokeObjectURL(url); }, 10000);
