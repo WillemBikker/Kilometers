@@ -219,6 +219,7 @@ a.btn{text-decoration:none}
     <button class="btn big" id="startKm" type="button">Rit invoeren</button>
     <label class="btn ghost" for="cam">Foto van de teller</label>
     <button class="btn ghost" id="sdBtn" type="button" aria-pressed="false">SLA-dienst: uit</button>
+    <button class="btn ghost" id="navBtn" type="button">Start navigatie</button>
     <button class="btn ghost" id="ldBtn" type="button">Hoeveel laden?</button>
   </div>
   <p class="sdinfo hide" id="sdInfo"></p>
@@ -555,6 +556,10 @@ a.btn{text-decoration:none}
  </div>
 </main>
 
+<div class="ov" id="navOv" role="dialog" aria-modal="true" aria-labelledby="navT" style="z-index:10"><div class="sheet" style="max-width:520px"><h3 id="navT">Navigeren</h3>
+  <div id="navBody"></div>
+  <div class="f" style="margin-top:10px"><label for="navDest">Ergens anders heen?</label><input id="navDest" list="ldList" autocomplete="off" placeholder="Kies een plek of typ een adres"></div>
+  <div class="acts2" style="margin-top:12px"><button class="btn small" type="button" id="navOther">Navigeer hierheen</button><div class="r"><button class="btn" type="button" id="navClose">Sluiten</button></div></div></div></div>
 <div class="ov" id="ldOv" role="dialog" aria-modal="true" aria-labelledby="ldT" style="z-index:10"><div class="sheet" style="max-width:520px"><h3 id="ldT">Hoeveel laden?</h3>
   <div id="ldWaar" class="note" style="margin:0 0 10px"></div>
   <div class="f"><label for="ldDest">Waar ga je heen?</label><input id="ldDest" list="ldList" autocomplete="off" placeholder="Kies een plek of typ een adres"><datalist id="ldList"></datalist></div>
@@ -2398,6 +2403,36 @@ $('#ldBtn').addEventListener('click',async()=>{$('#ldOv').classList.add('on');$(
   if(g.dest){$('#ldDest').value=g.dest.naam;ldRekenen()}else $('#ldDest').focus()});
 $('#ldCalc').addEventListener('click',ldRekenen);$('#ldDest').addEventListener('change',ldRekenen);$('#ldDest').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ldRekenen()}});
 $('#ldClose').addEventListener('click',()=>$('#ldOv').classList.remove('on'));
+
+/* ---------- start navigatie ---------- */
+function navUrl(l,via){const L=locOf(l),p=l&&l.plekId&&plekBy(l.plekId),q=L?`${L.lat},${L.lon}`:(p&&p.adres)||l.naam;return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination='+encodeURIComponent(q)+(via&&via.length?'&waypoints='+encodeURIComponent(via.map(v=>`${v.lat},${v.lon}`).join('|')):'')}
+function navGo(l,via){try{localStorage.setItem('km-navlaatst',JSON.stringify({naam:l.naam,plekId:l.plekId||null,t:Date.now()}))}catch(e){}location.href=navUrl(l,via)}
+let navOpts=[],navStop=null;
+$('#navBtn').addEventListener('click',async()=>{$('#navOv').classList.add('on');$('#navDest').value='';$('#navBody').innerHTML='<p class="note"><span class="spin"></span>Bestemming zoeken…</p>';
+  $('#ldList').innerHTML=(plekken||[]).map(p=>`<option value="${esc(p.naam)}">`).join('');
+  const g=await ldGok();navOpts=[];const add=(l,why)=>{if(l&&!navOpts.some(o=>samePl(o.l,l))&&!(g.hier&&g.hier.plekId&&l.plekId===g.hier.plekId))navOpts.push({l,why})};
+  if(g.dest)add(g.dest,g.bron);
+  if(g.hier&&g.hier.plekId){const cnt={};for(const x of ritten(lastS))if(x.vl&&x.vl.plekId===g.hier.plekId&&x.e.loc&&x.e.loc.plekId)cnt[x.e.loc.plekId]=(cnt[x.e.loc.plekId]||0)+1;
+    for(const[id]of Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,4)){const p=plekBy(id);if(p)add(plLoc(p),'vaak vanaf hier')}}
+  {const W=werkPlek(),T=thuisPlek();if(W)add(plLoc(W),'');if(T)add(plLoc(T),'')}
+  navOpts=navOpts.slice(0,4);
+  if(!navOpts.length){$('#navBody').innerHTML='<p class="note">Geen voorstel; kies hieronder waar je heen gaat.</p>';$('#navDest').focus();return}
+  const r0=g.hier&&laadDoel(g.hier,navOpts[0].l),rad=g.last&&num(g.last.radius);
+  navStop=null;let warn='';const inf=`<p class="note" style="margin:6px 0 0">${esc(navOpts[0].why||'')}${r0?` · ongeveer ${fmt(r0.km1)} km`:''}</p>`;
+  if(r0&&rad!=null&&rad<r0.doel&&!kanLaden(g.hier)){
+    $('#navBody').innerHTML=`<p class="note"><span class="spin"></span>Je actieradius (${fmt(rad)} km) is te krap voor ${esc(navOpts[0].l.naam)}; laadstop zoeken…</p>`;
+    const v=await laadstopVoorstel(g.hier,navOpts[0].l,rad);const c=v&&v.lijst&&v.lijst[0];
+    if(c){navStop=c;const ld=laadDoel({naam:c.naam,lat:c.lat,lon:c.lon},navOpts[0].l);
+      warn=`<div style="margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--warnbg)"><b>⚡ Laadstop nodig</b><br>Met ${fmt(rad)} km kom je niet met ${RESERVE} km over aan. De route gaat via <b>${esc(c.naam)}${c.plaats?', '+esc(c.plaats):''}</b> (na ${fmt(Math.round(c.da))} km${c.prijs!=null?', '+eur(c.prijs)+'/kWh':''}${c.rating!=null?', ★ '+c.rating.toLocaleString('nl-NL',{maximumFractionDigits:1}):''}).${ld?(ld.vol&&ld.doel>ld.vol?' Laad daar <b>vol</b>; ook dan heb je verderop nog een laadstop nodig.':` Laad daar minimaal tot <b>${fmt(ld.doel)} km</b>.`):''}</div>
+        <div class="acts" style="margin-top:8px"><button class="btn small" type="button" data-nav="0" data-zonder="1">Toch zonder laadstop</button></div>`}
+    else warn=`<p class="note" style="margin:8px 0 0;color:var(--warn)">⚡ Let op: met ${fmt(rad)} km kom je er niet ruim. Laad eerst tot minimaal ${fmt(r0.doel)} km.${v&&v.geenSleutel?' (Met een Open Charge Map-sleutel kan de app een laadstop in de route zetten.)':''}</p>`}
+  else if(r0&&rad!=null&&rad<r0.doel)warn=`<p class="note" style="margin:8px 0 0;color:var(--warn)">⚡ Laad hier eerst tot minimaal ${fmt(r0.doel)} km (je hebt ${fmt(rad)} km).</p>`;
+  $('#navBody').innerHTML=`<button class="btn pri big" type="button" data-nav="0" style="width:100%">Navigeer naar ${esc(navOpts[0].l.naam)}${navStop?' via laadstop':''}</button>${inf}${warn}`+
+    (navOpts.length>1?`<p style="margin:12px 0 6px">Of:</p><div class="acts">${navOpts.slice(1).map((o,i)=>`<button class="btn small" type="button" data-nav="${i+1}">${esc(o.l.naam)}</button>`).join('')}</div>`:'')});
+$('#navBody').addEventListener('click',ev=>{const b=ev.target.closest('[data-nav]');if(!b)return;const o=navOpts[+b.dataset.nav];if(o){$('#navOv').classList.remove('on');navGo(o.l,+b.dataset.nav===0&&navStop&&!b.dataset.zonder?[navStop]:null)}});
+$('#navOther').addEventListener('click',()=>{const q=$('#navDest').value.trim();if(!q){$('#navDest').focus();return}const p=plekByNaam(q);$('#navOv').classList.remove('on');navGo(p?plLoc(p):{naam:q})});
+$('#navDest').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#navOther').click()}});
+$('#navClose').addEventListener('click',()=>$('#navOv').classList.remove('on'));
 async function laadCheck(rec){try{
   if(!mcpNs||!rec||num(rec.radius)==null||rec.datum!==today())return;
   const last=[...entries].sort(cmp).pop();if(!last||last.id!==rec.id)return;
