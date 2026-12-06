@@ -315,6 +315,13 @@ a.btn{text-decoration:none}
       <div class="lg"><span><i style="background:var(--blue)"></i>85% of hoger</span><span><i style="background:var(--acc)"></i>onder 85%</span><span>streep = 100%</span><span>onder de maand: gem. buitentemperatuur</span></div>
       <div class="fig" id="g2"><svg role="img" aria-label="Rendement van de actieradius per maand"></svg></div>
     </div>
+    <div class="gcard" id="c_g14">
+      <div class="gh"><div><h3>Rendement over de actieradius</h3><p class="gsub">Gereden km tegenover verbruikte actieradius, per stuk van de accu</p></div><div class="kpi" id="k_g14"></div></div>
+      <div class="seg2" role="group" aria-label="Welke ritten"><button class="btn small" type="button" data-g14="warm" aria-pressed="true">Vanaf 10°C</button><button class="btn small" type="button" data-g14="alles" aria-pressed="false">Alle ritten</button></div>
+      <div class="lg"><span><i style="background:var(--blue);border-radius:50%"></i>85% of hoger</span><span><i style="background:var(--acc);border-radius:50%"></i>onder 85%</span><span>groter = meer gemeten</span><span>streep = 100%</span></div>
+      <div class="fig" id="g14" style=height:230px><svg role="img" aria-label="Rendement per stuk actieradius, van volle naar lege accu"></svg></div>
+      <p class="note uitleg">Links staat een volle accu, rechts een lege. Per stuk van 20 km actieradius zie je hoeveel kilometer je echt reed voor die 20 km: 100% betekent dat de actieradius precies klopt, onder 100% loopt hij sneller terug dan je rijdt. Een rit telt mee voor elk stuk dat hij doorloopt. Standaard tellen alleen ritten vanaf 10°C, zodat kou het beeld niet vertekent.</p>
+    </div>
     <div class="gcard" id="c_g5">
       <div class="gh"><div><h3>Rendement en buitentemperatuur</h3><p class="gsub">Elke rit als stip; de lijn toont de trend</p></div><div class="kpi" id="k_g5"></div></div>
       <div class="lg"><span><i style="background:var(--cold);border-radius:50%"></i>Onder 10°C</span><span><i style="background:var(--acc);border-radius:50%"></i>10°C of warmer</span><span><i style="background:var(--ink)"></i>Trend</span><span>groter = meer km</span></div>
@@ -398,6 +405,14 @@ a.btn{text-decoration:none}
  <div data-tab="plekken" hidden>
   <section>
       <h2>Plekken</h2>
+      <div class="gnav" role="tablist" aria-label="Plekken of ritten"><button type="button" data-ptab="plek" aria-selected="true">Plekken</button><button type="button" data-ptab="rit" aria-selected="false">Ritten</button></div>
+     <div data-pt="rit" hidden>
+      <p class="note uitleg" style="margin-top:0">Alle ritten die je hebt gereden, samengevoegd per route: hoe vaak, hoeveel kilometer gemiddeld en de kortste en langste keer. De app gebruikt dit om bij een nieuwe rit te controleren of de kilometers kloppen.</p>
+      <div class="fbar" style="margin:0 0 10px"><input id="rtZoek" type="search" placeholder="Zoek een plek" autocomplete="off" style="flex:1;min-width:0"><select id="rtSort" aria-label="Sorteren"><option value="n">Vaakst gereden</option><option value="km">Meeste km per rit</option><option value="laatst">Laatst gereden</option><option value="az">Op naam</option></select></div>
+      <div class="kpi" id="rtSum" style="text-align:left;margin:0 0 6px"></div>
+      <div class="list" id="rtList"></div>
+     </div>
+     <div data-pt="plek">
       <div class="gcard hide" id="mapCard">
         <div class="gh"><div><h3>Kaart</h3><p class="gsub">Je plekken en de ritten ertussen, laatste 12 maanden</p></div><div class="kpi" id="k_map"></div></div>
         <div class="seg2" role="group" aria-label="Wat tonen"><button class="btn small" type="button" data-map="beide" aria-pressed="true">Plekken en ritten</button><button class="btn small" type="button" data-map="plek" aria-pressed="false">Alleen plekken</button></div>
@@ -419,6 +434,7 @@ a.btn{text-decoration:none}
         <div class="acts2"><button type="button" class="btn small hide" id="pCancel">Annuleren</button><div class="r"><button class="btn pri" type="submit" id="pSave">Toevoegen</button></div></div>
         <p class="note" id="pMsg" role="status"></p>
       </form>
+     </div>
   </section>
  </div>
  <div data-tab="instellingen" hidden>
@@ -698,9 +714,10 @@ fig('#g7',(W,H)=>{
 });
 
 /* ---------- grafieken: categorieën en extra grafieken ---------- */
-let gcat=localStorage.getItem('km-gcat')||'km',g3Range=14,g10Mode='cat';
+let gcat=localStorage.getItem('km-gcat')||'km',g3Range=14,g10Mode='cat',g14Mode='warm';
 function setGcat(c){gcat=c;try{localStorage.setItem('km-gcat',c)}catch(e){}document.querySelectorAll('[data-gcat]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.gcat===c)));document.querySelectorAll('[data-gc]').forEach(x=>x.hidden=x.dataset.gc!==c);setTimeout(redrawFigs,0)}
-document.addEventListener('click',ev=>{const b=ev.target.closest('[data-gcat],[data-g3],[data-g10]');if(!b)return;
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-gcat],[data-g3],[data-g10],[data-g14]');if(!b)return;
+  if(b.dataset.g14){g14Mode=b.dataset.g14;document.querySelectorAll('[data-g14]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));redrawFigs()}
   if(b.dataset.gcat)setGcat(b.dataset.gcat);
   if(b.dataset.g3!=null){g3Range=+b.dataset.g3;document.querySelectorAll('[data-g3]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));redrawFigs()}
   if(b.dataset.g10){g10Mode=b.dataset.g10;document.querySelectorAll('[data-g10]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));redrawFigs()}});
@@ -779,6 +796,25 @@ fig('#g12',(W,H)=>{
     if(h%step===0)out+=T(P.l+bw*(i+.5),H-P.b+16,String(h).padStart(2,'0')+'u','middle')});
   const bh=H_.reduce((a,h)=>tot(h)>tot(a)?h:a,H_[0]);
   kpi('g12',`${String(bh).padStart(2,'0')}–${String(bh+1).padStart(2,'0')} uur<small>meeste km bij aankomst</small>`);
+  return out;
+});
+fig('#g14',(W,H)=>{
+  const S=20,segs=lastS.filter(e=>e.seg&&e.seg.drop>0&&e.seg.km>0&&!e.kmGeschat&&(g14Mode==='alles'||(e.seg.temp!=null&&e.seg.temp>=10)));
+  if(segs.length<3)return empty(W,H,g14Mode==='warm'?'Nog te weinig ritten vanaf 10°C':'Nog te weinig ritten met actieradius');
+  const top=Math.max(maxr||0,...segs.map(e=>num(e.radius)+e.seg.drop)),nb=Math.ceil(top/S),B=Array.from({length:nb},()=>({km:0,dr:0,n:0}));
+  for(const e of segs){const lo=num(e.radius),hi=lo+e.seg.drop;for(let i=Math.floor(lo/S);i<nb&&i*S<hi;i++){const ov=Math.min(hi,(i+1)*S)-Math.max(lo,i*S);if(ov<=0)continue;B[i].km+=e.seg.km*ov/e.seg.drop;B[i].dr+=ov;B[i].n++}}
+  const pts=B.map((b,i)=>({i,mid:i*S+S/2,v:b.dr>=15?b.km/b.dr*100:null,dr:b.dr,n:b.n})).filter(q=>q.v!=null);
+  if(pts.length<2)return empty(W,H,'Nog te weinig gegevens');
+  const half=top/2,agg=f=>{const q=B.filter((b,i)=>f(i*S+S/2));const k=q.reduce((a,b)=>a+b.km,0),d=q.reduce((a,b)=>a+b.dr,0);return d>=15?Math.round(k/d*100):null},hoog=agg(m=>m>=half),laag=agg(m=>m<half);
+  kpi('g14',hoog!=null&&laag!=null?`${hoog}% → ${laag}%<small>bovenste helft → onderste helft</small>`:`${Math.round(pts.reduce((a,q)=>a+q.v,0)/pts.length)}%<small>gemiddeld</small>`,hoog!=null&&laag!=null&&hoog<laag-5);
+  const P={l:42,r:12,t:14,b:34},iw=W-P.l-P.r,ih=H-P.t-P.b,vs=pts.map(q=>q.v),y0=Math.min(80,Math.floor((Math.min(...vs)-5)/10)*10),y1=Math.max(110,Math.ceil((Math.max(...vs)+5)/10)*10);
+  const X=m=>P.l+iw*(1-m/(nb*S)),Y=v=>P.t+ih*(1-(v-y0)/(y1-y0)),st=(y1-y0)>60?20:10,dmax=Math.max(...pts.map(q=>q.dr));
+  let out='';for(let v=y0;v<=y1;v+=st)out+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/>`+T(P.l-6,Y(v)+4,v+'%','end');
+  out+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(100)}" y2="${Y(100)}" stroke="var(--ink)" stroke-dasharray="5 4" opacity=".55"/>`;
+  const lstep=nb>10?2:1;for(let i=0;i<=nb;i+=lstep*2>nb?1:lstep*2)out+=T(X(i*S),H-P.b+16,fmt(i*S),'middle');
+  out+=T(P.l,H-4,'← vol','start')+T(W-P.r,H-4,'leeg →','end')+T(P.l+iw/2,H-4,'actieradius op het display (km)','middle');
+  out+=`<polyline fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map(q=>X(q.mid).toFixed(1)+','+Y(q.v).toFixed(1)).join(' ')}"/>`;
+  for(const q of pts){const r=3+5*Math.sqrt(q.dr/dmax);out+=`<circle cx="${X(q.mid).toFixed(1)}" cy="${Y(q.v).toFixed(1)}" r="${r.toFixed(1)}" fill="${q.v<85?'var(--acc)':'var(--blue)'}" stroke="var(--bg)" stroke-width="1.5"><title>${esc(`${fmt(q.i*S+S)}–${fmt(q.i*S)} km actieradius: ${Math.round(q.v)}% (${fmt(Math.round(q.dr))} km actieradius gemeten, ${q.n} ritten)`)}</title></circle>`}
   return out;
 });
 fig('#g13',(W,H)=>{
@@ -1352,6 +1388,27 @@ $('#tlFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.
   if(ch.length){if(store.putMany)await store.putMany(ch);else for(const e of ch)await store.put(e);nE=ch.length}
   await savePrefs();renderPlekList();if(LOCAL&&k==='alles'&&nieuw.length)(async()=>{for(const r of nieuw){if(r.pl&&!r.pl.adres){const a=await pdokRev(r.pl);if(a)r.pl.adres=a}}savePrefs();renderPlekList()})();if(typeof renderMap==='function'&&location.hash==='#plekken')renderMap();
   msg(`${upd.length} plek${upd.length===1?'':'ken'} bijgewerkt${k==='alles'&&nieuw.length?`, ${nieuw.length} toegevoegd (kies nog een categorie)`:''}${nE?`, ${nE} standen gekoppeld`:''}.`)});
+
+/* ---------- plekken: tabje ritten (opgeslagen routes) ---------- */
+let ptab='plek';
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-ptab]');if(!b)return;ptab=b.dataset.ptab;
+  document.querySelectorAll('[data-ptab]').forEach(x=>x.setAttribute('aria-selected',String(x===b)));document.querySelectorAll('[data-pt]').forEach(x=>x.hidden=x.dataset.pt!==ptab);
+  if(ptab==='rit')renderRoutes();else if(typeof renderMap==='function'&&LOCAL)setTimeout(renderMap,50)});
+function routeData(){const G={};
+  for(const x of ritten(lastS)){if(x.gat)continue;const vn=x.vl&&(x.vl.plekId&&plekBy(x.vl.plekId)?plekBy(x.vl.plekId).naam:x.vl.naam)||'?',nn=x.e.loc&&(x.e.loc.plekId&&plekBy(x.e.loc.plekId)?plekBy(x.e.loc.plekId).naam:x.e.loc.naam)||'?',via=String(x.e.route||'').trim();
+    const k=vn+'\u0001'+nn+'\u0001'+via.toLowerCase(),g=G[k]=G[k]||{van:vn,naar:nn,via,km:[],laatst:'',geschat:0,soort:{}};
+    g.km.push(x.km);if(x.e.datum>g.laatst)g.laatst=x.e.datum;if(x.e.kmGeschat)g.geschat++;g.soort[x.soort]=(g.soort[x.soort]||0)+1}
+  return Object.values(G).map(g=>{const n=g.km.length,sum=g.km.reduce((a,b)=>a+b,0),so=Object.entries(g.soort).sort((a,b)=>b[1]-a[1])[0];
+    return{...g,n,gem:Math.round(sum/n),min:Math.min(...g.km),max:Math.max(...g.km),tot:sum,hoofd:so?so[0]:''}})}
+function renderRoutes(){const el=$('#rtList');if(!el||ptab!=='rit')return;const q=fold($('#rtZoek').value.trim()),so=$('#rtSort').value;
+  let L=routeData();const totN=L.reduce((a,g)=>a+g.n,0);
+  if(q)L=L.filter(g=>fold(g.van+' '+g.naar+' '+g.via).includes(q));
+  L.sort(so==='km'?(a,b)=>b.gem-a.gem:so==='laatst'?(a,b)=>b.laatst.localeCompare(a.laatst):so==='az'?(a,b)=>(a.van+a.naar).localeCompare(b.van+b.naar):(a,b)=>b.n-a.n||b.tot-a.tot);
+  $('#rtSum').innerHTML=`${fmt(L.length)}<small> routes · ${fmt(q?L.reduce((a,g)=>a+g.n,0):totN)} ritten</small>`;
+  const tagS=t=>t?`<span class="tag">${esc(t==='Privé (SLA)'?'privé (sla)':t.toLowerCase())}</span>`:'';
+  el.innerHTML=L.length?L.map(g=>`<div class="orow"><div><b>${esc(g.van)} → ${esc(g.naar)}</b>${tagS(g.hoofd)}<div class="meta">${g.via?'via '+esc(g.via.replace(/^via\s+/i,''))+' · ':''}${g.n}× gereden${g.n>1&&g.min!==g.max?` · ${fmt(g.min)}–${fmt(g.max)} km`:''} · laatst ${esc(fdate(g.laatst))}${g.geschat?` · ${g.geschat===g.n?'km geschat':g.geschat+'× km geschat'}`:''}</div></div><div style="text-align:right;white-space:nowrap"><b style="font-size:20px">${fmt(g.gem)}</b><small style="display:block;color:var(--mut)">km${g.n>1?' gem.':''}</small></div></div>`).join('')
+    :`<div class="empty">${q?'Geen routes gevonden.':'Nog geen ritten.'}</div>`}
+$('#rtZoek').addEventListener('input',renderRoutes);$('#rtSort').addEventListener('change',renderRoutes);
 function pReset(){pEdit=null;$('#pForm').reset();$('#pFormT').textContent='Plek toevoegen';$('#pSave').textContent='Toevoegen';$('#pCancel').classList.add('hide')}
 $('#pCancel').onclick=()=>{pReset();$('#pMsg').textContent=''};
 $('#pList').addEventListener('click',ev=>{const b=ev.target.closest('[data-pl]');if(!b)return;const p=(plekken||[]).find(x=>x.id===b.dataset.id);if(!p)return;
@@ -1747,7 +1804,7 @@ function renderEff(s){
     :'<div class="empty">Voer twee ritten in met de actieradius erbij (zonder te laden ertussen), dan zie je hier hoe efficiënt je rijdt.</div>';
 }
 function render(){try{renderXlCard()}catch(e){}try{renderStilSum()}catch(e){}
-  const s=withDiffs(),last=s[s.length-1];lastS=s;renderEff(s);renderBat(s);renderStyle(s);renderSuggest(s);renderRemind(s);renderOnderhoud();renderMonth();renderSd();renderPlekList();renderTrips();try{renderRond()}catch(e){}fillXlPer();redrawFigs();renderCmpNote();
+  const s=withDiffs(),last=s[s.length-1];lastS=s;renderEff(s);renderBat(s);renderStyle(s);renderSuggest(s);renderRemind(s);renderOnderhoud();renderMonth();renderSd();renderPlekList();renderTrips();try{renderRoutes()}catch(e){}try{renderRond()}catch(e){}fillXlPer();redrawFigs();renderCmpNote();
   const digits=last?String(Math.round(last.stand)).padStart(6,'0'):'000000';
   $('#odo').innerHTML=[...digits].map((c,i)=>`<span class="roll" style="animation-delay:${i*40}ms">${esc(c)}</span>`).join('')+'<span class="u">km</span>';
   $('#since').textContent=last?`Laatste stand op ${fdate(last.datum)}`:'Nog geen stand vastgelegd.';
@@ -1996,7 +2053,7 @@ $('#save').onclick=async()=>{
     {const o=d.id&&entries.find(x=>x.id===d.id),df=corrDiffs({...rec,id:d.id});rec.correcties=[...((o&&o.correcties)||[])];
       if(o&&df.length)rec.correcties.push({op:fdate(today())+' '+nowTime(),wijz:df,reden:d.reden||''})}
     if(d.geschat){const o=entries.find(x=>x.id===d.id);if(o&&o.stand===rec.stand&&o.datum===rec.datum){rec.geschat=true;rec.gat=d.gat}}
-    lastSoort=rec.soort;if(rec.weg)lastWeg=rec.weg;await store.put(rec);const wasMiss=d.missing&&d.missingB;closeSheet();if(wasMiss)setTimeout(()=>afterMissing(rec,d.missingB),200);
+    lastSoort=rec.soort;if(rec.weg)lastWeg=rec.weg;await store.put(rec);const wasMiss=d.missing&&d.missingB;closeSheet();if(wasMiss)setTimeout(()=>afterMissing(rec,d.missingB),200);else setTimeout(()=>laadCheck(rec),500);
   }catch(e){b.disabled=false;b.textContent='Opslaan';flash('Opslaan lukte niet: '+(e.message||e.code))}
 };
 
@@ -2134,6 +2191,30 @@ function evMatches(ev,pm){
   const t=ev.isAllDay?'':String(ev.start&&ev.start.dateTime||'').slice(11,16);
   return{ev,t,projs,plekken:found.map(f=>f.p)};
 }
+
+/* ---------- avondcheck: morgen genoeg actieradius? ---------- */
+async function laadCheck(rec){try{
+  if(!mcpNs||!rec||num(rec.radius)==null||rec.datum!==today())return;const nu=new Date();if(nu.getHours()<15)return;
+  const last=[...entries].sort(cmp).pop();if(!last||last.id!==rec.id)return;
+  const morgen=nextDay(rec.datum);if(localStorage.getItem('km-laadw')===morgen)return;
+  const r=await agendaFor(morgen);if(r.err||!r.events.length)return;
+  const pm=projPlekMap(),stops=[];
+  for(const ev of r.events){const m=evMatches(ev,pm);let st=m.plekken[0]?plLoc(m.plekken[0]):null;
+    if(!st&&LOCAL&&ev.location&&!/^https?:|teams|meet\.google|zoom|webex/i.test(ev.location)){try{const g=await pdok(ev.location);if(g)st={naam:String(ev.location).split(',')[0],lat:g.lat,lon:g.lon}}catch(e){}}
+    if(st&&!(stops.length&&samePl(stops[stops.length-1],st)))stops.push({...st,ev:ev.subject||''})}
+  if(!stops.length)return;
+  const thuisP=plekBy('thuis')||(plekken||[]).find(p=>p.categorie==='Thuis'),thuis=thuisP?plLoc(thuisP):rec.loc,start=rec.loc&&(rec.loc.plekId||hasLoc(rec.loc))?rec.loc:thuis;
+  let tot=0,ver=0;const pad=[start,...stops,thuis];
+  for(let i=1;i<pad.length;i++){const k=kmBetween(pad[i-1],pad[i]);if(!k)return;tot+=k.km}
+  for(const st of stops){const k=kmBetween(thuis,st);if(k&&k.km>ver)ver=k.km}
+  if(ver>150)return;
+  const sinds=new Date(Date.now()-60*864e5).toISOString().slice(0,10),sg=lastS.filter(e=>e.seg&&e.seg.drop>0&&e.datum>=sinds&&!e.kmGeschat),km=sg.reduce((a,e)=>a+e.seg.km,0),dr=sg.reduce((a,e)=>a+e.seg.drop,0);
+  const eff=dr>=50?Math.min(1.2,Math.max(.6,km/dr)):.9,nodig=Math.round(tot/eff),rad=num(rec.radius);
+  if(rad>=nodig+15)return;
+  try{localStorage.setItem('km-laadw',morgen)}catch(e){}
+  const namen=stops.map(st=>st.naam).join(', '),route=pad.map(x=>x&&x.naam||'?').join(' → ');
+  askDialog('Vanavond laden?',`Morgen staat ${namen} in je agenda.\n\n${route} is ongeveer ${fmt(tot)} km. Met je verbruik van de laatste twee maanden (${Math.round(eff*100)}%) kost dat ongeveer ${fmt(nodig)} km actieradius. Je hebt nu ${fmt(rad)} km${rad<nodig?', dat is te weinig':', dat is krap'}.\n\nZet de bus vanavond aan de lader.`,[{label:'Oké',primary:true}]);
+}catch(e){}}
 async function agendaRange(d){
   if(!d.missWin){const r=await agendaFor(d.datum);return{...r,events:r.events.map(e=>({...e,_d:d.datum})),label:'op '+fdate(d.datum)}}
   const from=d.missWin.from,to=d.missWin.to,ds=[];let x=from.slice(0,10);for(let i=0;i<5&&x<=to.slice(0,10);i++){ds.push(x);x=nextDay(x)}
