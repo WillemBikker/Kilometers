@@ -2348,6 +2348,7 @@ function bakJson(t){const pogingen=[t];
 async function leesBak(f){let t='';try{t=bakTekst(await f.arrayBuffer())}catch(e){return{fout:`Het bestand "${f.name}" kon niet worden gelezen. Staat het alleen in de cloud? Download het eerst naar je telefoon en probeer het opnieuw.`}}
   t=t.replace(/^﻿/,'').trim();const naam=`"${f.name}" (${Math.max(1,Math.round(f.size/1024))} kB)`;
   if(!t)return{fout:`Het bestand ${naam} is leeg. Maak de back-up opnieuw.`};
+  if(t.slice(0,20).includes('MSMAMARPCRYPT'))return{fout:`${naam} is versleuteld door de beveiliging van je werk (Microsoft Intune). Dat gebeurt als je het bestand via de zakelijke OneDrive- of Outlook-app op je telefoon zet; alleen Microsoft-apps kunnen het dan openen. Zet het bestand via een USB-kabel of Quick Share van je pc op je telefoon.`};
   if(t.startsWith('PK'))return{fout:`${naam} is een Excel- of zip-bestand, geen back-up. Een oude kilometerbon importeer je bij Plekken.`};
   if(t.startsWith('<'))return{fout:`${naam} is een webpagina in plaats van het back-upbestand. Dat gebeurt soms bij downloaden uit OneDrive of mail via een link: open het bestand in de OneDrive-app en kies Downloaden, of stuur het als bijlage.`};
   let b;try{b=bakJson(t)}catch(e){const kort=x=>JSON.stringify(x).slice(1,-1);return{fout:`${naam} kon niet worden gelezen. Het begint met: ${kort(t.slice(0,40))} … en eindigt met: … ${kort(t.slice(-25))}`}}
