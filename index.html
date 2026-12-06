@@ -218,11 +218,9 @@ a.btn{text-decoration:none}
   <div class="cta">
     <button class="btn big" id="startKm" type="button">Rit invoeren</button>
     <label class="btn ghost" for="cam">Foto van de teller</label>
-    <button class="btn ghost" id="sdBtn" type="button" aria-pressed="false">SLA-dienst: uit</button>
     <button class="btn ghost" id="navBtn" type="button">Start navigatie</button>
     <button class="btn ghost" id="ldBtn" type="button">Hoeveel laden?</button>
   </div>
-  <p class="sdinfo hide" id="sdInfo"></p>
   <input id="cam" type="file" accept="image/*" class="hide">
   <p class="sdinfo hide" id="procMsg" role="status"></p>
   <div id="mode" class="banner hide"></div>
@@ -459,7 +457,10 @@ a.btn{text-decoration:none}
  <div data-tab="instellingen" hidden>
   <section>
       <h2>Instellingen</h2>
-      <h3 class="ch" style="margin-top:0">Auto</h3>
+      <h3 class="ch" style="margin-top:0">SLA-dienst</h3>
+      <div class="acts"><button class="btn" id="sdBtn" type="button" aria-pressed="false">SLA-dienst: uit</button></div>
+      <p class="note hide" id="sdInfo"></p>
+      <h3 class="ch">Auto</h3>
       <div class="two" style="max-width:520px">
         <div class="f"><label for="aKent">Kenteken</label><input id="aKent" autocomplete="off" placeholder="bijv. AB-123-C" style="text-transform:uppercase"></div>
         <div class="f"><label for="aMerk">Merk</label><input id="aMerk" autocomplete="off" placeholder="bijv. Kia"></div>
@@ -2390,15 +2391,18 @@ async function ldGok(){/* waar ben ik en waar ga ik waarschijnlijk heen */
     const b=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];if(b){dest=plLoc(plekBy(b[0]));bron='waar je vanaf hier meestal heen rijdt'}}
   if(!dest){const T=thuisPlek();if(T&&!(hier&&hier.plekId===T.id)){dest=plLoc(T);bron='naar huis'}}
   return{hier,dest,bron,last}}
+let ldRad=null;
 async function ldRekenen(){const q=$('#ldDest').value.trim(),res=$('#ldRes');if(!q){res.innerHTML='<p class="note">Kies of typ waar je heen gaat.</p>';return}
   if(!ldHier){res.innerHTML='<p class="note">Je locatie is onbekend. Zet locatie aan voor deze app, of voer eerst een stand in.</p>';return}
   let naar=null;const p=plekByNaam(q);if(p)naar=plLoc(p);else{res.innerHTML='<p class="note"><span class="spin"></span>Adres zoeken…</p>';try{const g=await pdok(q);if(g)naar={naam:q,lat:g.lat,lon:g.lon}}catch(e){}}
   if(!naar||!locOf(naar)&&!naar.plekId){res.innerHTML='<p class="note">Die plek kan ik niet vinden. Kies een opgeslagen plek of typ een volledig adres.</p>';return}
   const r=laadDoel(ldHier,naar);if(!r){res.innerHTML='<p class="note">De afstand naar die plek is onbekend (geen positie).</p>';return}
-  res.innerHTML=`<div style="padding:12px 14px;border-radius:12px;background:var(--card)">${doelTekst(r,naar.naam)}</div>`}
+  const ok=ldRad!=null&&ldRad>=r.doel;
+  res.innerHTML=ok?`<div style="padding:12px 14px;border-radius:12px;background:var(--card)"><p style="margin:0 0 6px"><b>✓ Je hoeft niet te laden.</b> Je hebt ${fmt(ldRad)} km actieradius; voor ${esc(naar.naam)} is minimaal ${fmt(r.doel)} km nodig.</p><p class="note" style="margin:0">${r.laadbaar?`Naar ${esc(naar.naam)} is ongeveer ${fmt(r.km1)} km en daar kun je laden.`:r.nxt?`Naar ${esc(naar.naam)} is ongeveer ${fmt(r.km1)} km; daarna nog ${fmt(r.nxt.km)} km door naar ${esc(r.nxt.l.naam)} om te laden.`:`Naar ${esc(naar.naam)} is ongeveer ${fmt(r.km1)} km.`} Je houdt minimaal ${RESERVE} km over.</p></div>`
+    :`<div style="padding:12px 14px;border-radius:12px;background:var(--card)">${doelTekst(r,naar.naam)}${ldRad!=null?`<p class="note" style="margin:6px 0 0">Je hebt nu ${fmt(ldRad)} km, dus laad nog minimaal ${fmt(r.doel-ldRad)} km bij.</p>`:''}</div>`}
 $('#ldBtn').addEventListener('click',async()=>{$('#ldOv').classList.add('on');$('#ldRes').innerHTML='';$('#ldDest').value='';$('#ldWaar').innerHTML='<span class="spin"></span>Locatie bepalen…';
   $('#ldList').innerHTML=(plekken||[]).map(p=>`<option value="${esc(p.naam)}">`).join('');
-  const g=await ldGok();ldHier=g.hier;
+  const g=await ldGok();ldHier=g.hier;ldRad=g.last&&num(g.last.radius)!=null?num(g.last.radius):null;
   $('#ldWaar').innerHTML=(g.hier?`Je bent bij <b>${esc(g.hier.naam)}</b>.`:'Je locatie is onbekend.')+(g.last&&num(g.last.radius)!=null?` Laatste stand: ${fmt(num(g.last.radius))} km actieradius.`:'')+(g.dest?`<br>Waarschijnlijk ga je naar <b>${esc(g.dest.naam)}</b> (${esc(g.bron)}). Klopt dat niet, kies dan hieronder een andere plek.`:'');
   if(g.dest){$('#ldDest').value=g.dest.naam;ldRekenen()}else $('#ldDest').focus()});
 $('#ldCalc').addEventListener('click',ldRekenen);$('#ldDest').addEventListener('change',ldRekenen);$('#ldDest').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ldRekenen()}});
