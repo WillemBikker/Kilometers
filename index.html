@@ -351,6 +351,12 @@ a.btn{text-decoration:none}
       <div class="lg"><span><i style="background:var(--blue)"></i>Actieradius</span><span><i style="background:var(--acc);border-radius:50%"></i>Na laden</span><span><i style="background:var(--mut);border-radius:50%"></i>Stilstand</span></div>
       <div class="fig" id="g3"><svg role="img" aria-label="Actieradius door de tijd met laadmomenten"></svg></div>
     </div>
+    <div class="gcard" id="c_g15">
+      <div class="gh"><div><h3>Waar laad je</h3><p class="gsub">Laadmomenten per maand: op de zaak of onderweg</p></div><div class="kpi" id="k_g15"></div></div>
+      <div class="lg"><span><i style="background:var(--blue)"></i>Op de zaak</span><span><i style="background:var(--acc)"></i>Onderweg</span><span><i style="background:var(--mut)"></i>Thuis</span></div>
+      <div class="fig" id="g15" style=height:220px><svg role="img" aria-label="Aantal laadmomenten per maand op de zaak en onderweg"></svg></div>
+      <p class="note uitleg">Een laadmoment telt als "op de zaak" als je vertrok vanaf de zaak met "Geladen" aangevinkt. Laden bij een andere plek of een laadstop die in de route staat, telt als onderweg.</p>
+    </div>
     <div class="gcard" id="c_g13">
       <div class="gh"><div><h3>Laadgedrag</h3><p class="gsub">Bij welke actieradius je gaat laden</p></div><div class="kpi" id="k_g13"></div></div>
       <div class="fig" id="g13" style=height:210px><svg role="img" aria-label="Aantal laadmomenten per actieradius vóór het laden"></svg></div>
@@ -490,6 +496,9 @@ a.btn{text-decoration:none}
       <div class="f" style="max-width:520px"><label for="apiKey">Anthropic API-sleutel <span class="opt">optioneel</span></label><input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…"></div>
       <div class="acts"><button class="btn small" type="button" id="apiTest">Sleutel testen</button></div><p class="note" id="apiMsg"></p>
       <p class="note uitleg">Met een eigen sleutel leest de app de kilometerstand, actieradius en temperatuur van een foto. Je betaalt per foto een fractie van een cent aan Anthropic. Maak een sleutel op console.anthropic.com. De sleutel blijft alleen op deze telefoon en staat niet in de back-up.</p>
+      <h3 class="ch">Laadstops</h3>
+      <div class="f" style="max-width:520px"><label for="ocmKey">Open Charge Map-sleutel <span class="opt">optioneel</span></label><input id="ocmKey" type="password" autocomplete="off" placeholder="xxxxxxxx-xxxx-…"></div>
+      <p class="note uitleg">Is je actieradius te laag voor een afspraak in je agenda, dan stelt de app een laadstop voor. Eerst plekken waar je eerder laadde, daarna snelladers langs de route, gekozen op beoordelingen en meldingen van andere rijders. Voor die snelladers is een gratis sleutel van openchargemap.org nodig (account maken, dan My Profile → My Apps → Register an application). De sleutel blijft alleen op deze telefoon.</p>
       <h3 class="ch">Microsoft 365: Outlook en OneDrive</h3>
       <div class="two" style="max-width:520px">
         <div class="f"><label for="msClient">Application (client) ID</label><input id="msClient" autocomplete="off" placeholder="xxxxxxxx-xxxx-…"></div>
@@ -796,6 +805,23 @@ fig('#g12',(W,H)=>{
     if(h%step===0)out+=T(P.l+bw*(i+.5),H-P.b+16,String(h).padStart(2,'0')+'u','middle')});
   const bh=H_.reduce((a,h)=>tot(h)>tot(a)?h:a,H_[0]);
   kpi('g12',`${String(bh).padStart(2,'0')}–${String(bh+1).padStart(2,'0')} uur<small>meeste km bij aankomst</small>`);
+  return out;
+});
+function laadPlekken(){const s=lastS,out=[];let p=null;
+  for(const e of s){if(p){const vl=e.van||p.loc,ls=(String(e.route||'').match(/laadstop/gi)||[]).length;
+      if(e.laden||e.ladenVoor){const w=isWerk(vl)?'zaak':vl&&catOf(vl)==='Thuis'?'thuis':'onderweg';out.push({m:e.datum.slice(0,7),w})}
+      for(let k=0;k<ls;k++)out.push({m:e.datum.slice(0,7),w:'onderweg'})}
+    p=e}
+  return out}
+fig('#g15',(W,H)=>{
+  const L=laadPlekken();if(!L.length)return empty(W,H,'Nog geen laadmomenten');
+  const ms=[...new Set(L.map(x=>x.m))].sort().slice(-12),K=['zaak','onderweg','thuis'],C={zaak:'var(--blue)',onderweg:'var(--acc)',thuis:'var(--mut)'},per=ms.map(m=>{const o={zaak:0,onderweg:0,thuis:0};for(const x of L)if(x.m===m)o[x.w]++;return o});
+  const tot=K.reduce((a,k)=>a+L.filter(x=>x.w===k&&ms.includes(x.m)).length,0),zk=L.filter(x=>x.w==='zaak'&&ms.includes(x.m)).length;
+  kpi('g15',`${Math.round(zk/Math.max(1,tot)*100)}%<small>op de zaak · ${tot} laadmomenten</small>`);
+  const mx=Math.max(...per.map(o=>o.zaak+o.onderweg+o.thuis)),P={l:30,r:6,t:14,b:26},iw=W-P.l-P.r,ih=H-P.t-P.b,tk=ticks(mx,Math.min(4,mx)),bw=iw/ms.length,g=Math.max(3,Math.min(14,bw*.3));
+  let out=grid(W,H,P,tk,v=>fmt(v));
+  per.forEach((o,i)=>{let y=P.t+ih;for(const k of K){if(!o[k])continue;const h=ih*o[k]/tk.top;y-=h;out+=`<rect x="${(P.l+bw*i+g/2).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw-g).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${C[k]}"><title>${esc(mlab(ms[i],true)+': '+o[k]+'× '+(k==='zaak'?'op de zaak':k))}</title></rect>`}
+    if(ms.length<=8||i%2===0)out+=T(P.l+bw*(i+.5),H-P.b+16,mlab(ms[i]),'middle')});
   return out;
 });
 fig('#g14',(W,H)=>{
@@ -1561,8 +1587,8 @@ function openMissing(g,pre){
   openSheet({datum:A.datum,tijd,soort:'Zakelijk',akkoord:[],t:(A.t||0)+1,missing:true,missingB:B.id,missTo:nl,
     missWin:{from:A.datum+' '+(A.tijd||'00:00'),to:B.datum+' '+(B.tijd||'23:59')}},null);
 }
-function askDialog(title,text,btns){
-  $('#askT').textContent=title;$('#askP').textContent=text;const box=$('#askBtns');box.innerHTML='';
+function askDialog(title,text,btns,html){
+  $('#askT').textContent=title;if(html)$('#askP').innerHTML=text;else $('#askP').textContent=text;const box=$('#askBtns');box.innerHTML='';
   btns.forEach(bt=>{const b=document.createElement('button');b.type='button';b.className='btn'+(bt.primary?' pri':'');b.textContent=bt.label;
     b.onclick=()=>{$('#askOv').classList.remove('on');if(bt.fn)bt.fn()};box.appendChild(b)});
   $('#askOv').classList.add('on');setTimeout(()=>{const f=box.querySelector('.pri');if(f)f.focus()},30);
@@ -2192,28 +2218,76 @@ function evMatches(ev,pm){
   return{ev,t,projs,plekken:found.map(f=>f.p)};
 }
 
-/* ---------- avondcheck: morgen genoeg actieradius? ---------- */
+/* ---------- laadplanner: genoeg actieradius voor de agenda? ---------- */
+const werkPlek=()=>plekBy('werk')||(plekken||[]).find(p=>p.categorie==='Werk'),thuisPlek=()=>plekBy('thuis')||(plekken||[]).find(p=>p.categorie==='Thuis');
+const isWerk=l=>!!l&&(catOf(l)==='Werk'||l.plekId==='werk'),locOf=l=>{if(!l)return null;const p=l.plekId&&plekBy(l.plekId);return p&&hasLoc(p)?{...l,lat:p.lat,lon:p.lon}:hasLoc(l)?l:null};
+function recentEff(){const sinds=new Date(Date.now()-60*864e5).toISOString().slice(0,10),sg=lastS.filter(e=>e.seg&&e.seg.drop>0&&e.datum>=sinds&&!e.kmGeschat),km=sg.reduce((a,e)=>a+e.seg.km,0),dr=sg.reduce((a,e)=>a+e.seg.drop,0);return dr>=50?Math.min(1.2,Math.max(.6,km/dr)):.9}
+function routeKm(pad){let t=0;const legs=[];for(let i=1;i<pad.length;i++){const k=kmBetween(pad[i-1],pad[i]);if(!k)return null;legs.push(k.km);t+=k.km}return{tot:t,legs}}
+/* eerder gebruikte laadplekken onderweg (niet thuis of op de zaak) */
+function eigenLaadplekken(){const s=lastS.filter(e=>!e.geschat),m={};
+  for(let i=1;i<s.length;i++){const e=s[i],p=s[i-1];if(!(e.laden||e.ladenVoor))continue;const vl=e.van||p.loc;if(!vl||isWerk(vl)||catOf(vl)==='Thuis')continue;const L=locOf(vl);if(!L)continue;
+    const k=vl.plekId||fold(vl.naam);(m[k]=m[k]||{naam:vl.naam,lat:L.lat,lon:L.lon,n:0,eigen:true}).n++}
+  return Object.values(m)}
+function encPoly(pts){let o='',pl=0,pn=0;const enc=v=>{v=v<0?~(v<<1):v<<1;let r='';while(v>=0x20){r+=String.fromCharCode((0x20|(v&0x1f))+63);v>>=5}return r+String.fromCharCode(v+63)};
+  for(const q of pts){const la=Math.round(q.lat*1e5),lo=Math.round(q.lon*1e5);o+=enc(la-pl)+enc(lo-pn);pl=la;pn=lo}return o}
+async function ocmLangs(a,b){const key=LOCAL?localStorage.getItem('km-ocm')||'':'';if(!key)return{lijst:[],geenSleutel:true};
+  try{const u='https://api.openchargemap.io/v3/poi/?'+new URLSearchParams({output:'json',key,polyline:encPoly([a,b]),distance:'10',distanceunit:'KM',minpowerkw:'50',maxresults:'60',includecomments:'true',compact:'true',verbose:'false'});
+    const j=await (await fetch(u)).json();
+    return{lijst:(j||[]).map(x=>{const A=x.AddressInfo||{},C=x.UserComments||[],rt=C.map(c=>c.Rating).filter(v=>v>0),ok=C.filter(c=>c.CheckinStatusTypeID===10||c.CheckinStatusTypeID===15).length,fout=C.filter(c=>[20,30,40,50].includes(c.CheckinStatusTypeID)).length;
+      const kw=Math.max(0,...(x.Connections||[]).map(c=>c.PowerKW||0));
+      return{naam:A.Title||'Snellader',plaats:A.Town||'',lat:A.Latitude,lon:A.Longitude,kw,rating:rt.length?rt.reduce((p,q)=>p+q,0)/rt.length:null,nr:rt.length,ok,fout,status:x.StatusTypeID}}).filter(c=>Number.isFinite(c.lat)&&c.status!==100&&c.status!==150&&c.status!==200)}}
+  catch(e){return{lijst:[],fout:true}}}
+async function laadstopVoorstel(van,naar,bereik){
+  const a=locOf(van),b=locOf(naar);if(!a||!b)return null;const D=hav(a,b)*1.3,maxD=Math.max(10,bereik-20);
+  const pos=c=>{const da=hav(a,c)*1.3,db=hav(c,b)*1.3;return{da,omweg:da+db-D}};
+  const eigen=eigenLaadplekken().map(c=>({...c,...pos(c)})).filter(c=>c.da<=maxD&&c.omweg<=15);
+  const o=await ocmLangs(a,b),vreemd=o.lijst.map(c=>({...c,...pos(c)})).filter(c=>c.da<=maxD&&c.omweg<=15);
+  const sc=c=>(c.rating!=null?(c.rating-3)*1.2:0)+Math.min(3,c.ok*.5)-c.fout*1.5+Math.min(1.5,c.kw/100)-c.omweg*.15;
+  eigen.sort((x,y)=>y.n-x.n||x.da-y.da);vreemd.sort((x,y)=>sc(y)-sc(x));
+  return{lijst:[...eigen.slice(0,2),...vreemd.filter(v=>!eigen.some(e=>hav(e,v)<.3)).slice(0,3-Math.min(2,eigen.length))],geenSleutel:o.geenSleutel,fout:o.fout,D}}
+const gmaps=c=>`https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lon}`;
+function laadstopHtml(v){if(!v)return'';const L=v.lijst;
+  let h=L.length?'<b>Laadstop onderweg:</b><ul style="margin:6px 0 0;padding-left:18px">'+L.map(c=>`<li style="margin:0 0 6px"><a href="${gmaps(c)}" target="_blank" rel="noopener">${esc(c.naam)}${c.plaats?', '+esc(c.plaats):''}</a><br><small>${c.eigen?`hier laadde je eerder (${c.n}×)`:[c.kw?Math.round(c.kw)+' kW':'',c.rating!=null?`★ ${c.rating.toLocaleString('nl-NL',{maximumFractionDigits:1})} (${c.nr} beoordeling${c.nr===1?'':'en'})`:'nog geen beoordelingen',c.ok||c.fout?`${c.ok}× gelukt, ${c.fout}× mislukt`:''].filter(Boolean).join(' · ')} · na ${fmt(Math.round(c.da))} km${c.omweg>=1?`, ${fmt(Math.round(c.omweg))} km omrijden`:''}</small></li>`).join('')+'</ul>':'';
+  if(!L.length&&v.geenSleutel)h+='<small>Vul bij Instellingen een (gratis) Open Charge Map-sleutel in, dan stelt de app hier snelladers met beoordelingen voor.</small>';
+  else if(!L.length)h+='<small>Geen geschikte snellader gevonden langs de route.</small>';
+  return h}
 async function laadCheck(rec){try{
-  if(!mcpNs||!rec||num(rec.radius)==null||rec.datum!==today())return;const nu=new Date();if(nu.getHours()<15)return;
+  if(!mcpNs||!rec||num(rec.radius)==null||rec.datum!==today())return;
   const last=[...entries].sort(cmp).pop();if(!last||last.id!==rec.id)return;
-  const morgen=nextDay(rec.datum);if(localStorage.getItem('km-laadw')===morgen)return;
-  const r=await agendaFor(morgen);if(r.err||!r.events.length)return;
+  const nu=new Date(),avond=nu.getHours()>=15,dag=avond?nextDay(rec.datum):rec.datum,nuT=pad(nu.getHours())+':'+pad(nu.getMinutes());
+  if(localStorage.getItem('km-laadw')===dag+(avond?'a':'d'))return;
+  const r=await agendaFor(dag);if(r.err||!r.events.length)return;
   const pm=projPlekMap(),stops=[];
-  for(const ev of r.events){const m=evMatches(ev,pm);let st=m.plekken[0]?plLoc(m.plekken[0]):null;
+  for(const ev of r.events){const t=String(ev.start&&ev.start.dateTime||'').slice(11,16);if(!avond&&t&&t<nuT)continue;
+    const m=evMatches(ev,pm);let st=m.plekken[0]?plLoc(m.plekken[0]):null;
     if(!st&&LOCAL&&ev.location&&!/^https?:|teams|meet\.google|zoom|webex/i.test(ev.location)){try{const g=await pdok(ev.location);if(g)st={naam:String(ev.location).split(',')[0],lat:g.lat,lon:g.lon}}catch(e){}}
-    if(st&&!(stops.length&&samePl(stops[stops.length-1],st)))stops.push({...st,ev:ev.subject||''})}
+    if(st&&!isWerk(st)&&catOf(st)!=='Thuis'&&!(stops.length&&samePl(stops[stops.length-1],st)))stops.push(st)}
   if(!stops.length)return;
-  const thuisP=plekBy('thuis')||(plekken||[]).find(p=>p.categorie==='Thuis'),thuis=thuisP?plLoc(thuisP):rec.loc,start=rec.loc&&(rec.loc.plekId||hasLoc(rec.loc))?rec.loc:thuis;
-  let tot=0,ver=0;const pad=[start,...stops,thuis];
-  for(let i=1;i<pad.length;i++){const k=kmBetween(pad[i-1],pad[i]);if(!k)return;tot+=k.km}
-  for(const st of stops){const k=kmBetween(thuis,st);if(k&&k.km>ver)ver=k.km}
-  if(ver>150)return;
-  const sinds=new Date(Date.now()-60*864e5).toISOString().slice(0,10),sg=lastS.filter(e=>e.seg&&e.seg.drop>0&&e.datum>=sinds&&!e.kmGeschat),km=sg.reduce((a,e)=>a+e.seg.km,0),dr=sg.reduce((a,e)=>a+e.seg.drop,0);
-  const eff=dr>=50?Math.min(1.2,Math.max(.6,km/dr)):.9,nodig=Math.round(tot/eff),rad=num(rec.radius);
+  const W=werkPlek(),werk=W?plLoc(W):null,thuisP=thuisPlek(),thuis=thuisP?plLoc(thuisP):rec.loc,start=rec.loc&&(rec.loc.plekId||hasLoc(rec.loc))?rec.loc:thuis;
+  const eff=recentEff(),rad=num(rec.radius),vol=num(maxr)||rad,naarR=km=>Math.round(km/eff);
+  const R=routeKm([start,...stops,thuis]);if(!R)return;const nodig=naarR(R.tot);
   if(rad>=nodig+15)return;
-  try{localStorage.setItem('km-laadw',morgen)}catch(e){}
-  const namen=stops.map(st=>st.naam).join(', '),route=pad.map(x=>x&&x.naam||'?').join(' → ');
-  askDialog('Vanavond laden?',`Morgen staat ${namen} in je agenda.\n\n${route} is ongeveer ${fmt(tot)} km. Met je verbruik van de laatste twee maanden (${Math.round(eff*100)}%) kost dat ongeveer ${fmt(nodig)} km actieradius. Je hebt nu ${fmt(rad)} km${rad<nodig?', dat is te weinig':', dat is krap'}.\n\nZet de bus vanavond aan de lader.`,[{label:'Oké',primary:true}]);
+  try{localStorage.setItem('km-laadw',dag+(avond?'a':'d'))}catch(e){}
+  const namen=stops.map(x=>x.naam).join(', '),wanneer=avond?'Morgen':'Vandaag',route=[start,...stops,thuis].map(x=>x&&x.naam||'?').join(' → ');
+  let html=`<p style="margin:0 0 10px">${wanneer} staat <b>${esc(namen)}</b> in je agenda. ${esc(route)} is ongeveer ${fmt(R.tot)} km; met je verbruik van de laatste twee maanden (${Math.round(eff*100)}%) kost dat ongeveer ${fmt(nodig)} km actieradius. Je hebt nu ${fmt(rad)} km.</p>`;
+  let titel='Laden nodig',stopVan=null,stopNaar=stops[0],bereik=rad;
+  if(werk&&isWerk(start)){/* nu op de zaak */
+    const Rv=routeKm([werk,...stops,thuis]);
+    if(Rv&&naarR(Rv.tot)+15<=vol){html+='<p style="margin:0 0 10px"><b>Laad nu op de zaak</b> voordat je weggaat; met een volle accu kom je zonder laadstop terug.</p>';titel='Laad op de zaak'}
+    else{html+='<p style="margin:0 0 10px"><b>Laad nu op de zaak</b> zo vol mogelijk. Ook met een volle accu is de rit te lang, dus je hebt onderweg nog een laadstop nodig.</p>';stopVan=werk;bereik=vol}}
+  else if(werk&&W&&hasLoc(W)){/* thuis of elders: eerst langs de zaak? */
+    const naarW=kmBetween(start,werk),Rd=routeKm([werk,...stops,thuis]),om=naarW&&Rd?naarW.km+Rd.tot-R.tot:null;
+    if(naarW&&naarR(naarW.km)+10<=rad&&om!=null&&om<=35){
+      if(naarR(Rd.tot)+15<=vol){html+=`<p style="margin:0 0 10px"><b>Rij eerst langs de zaak en laad daar.</b> Dat is ${fmt(Math.max(0,Math.round(om)))} km om, en met een volle accu kom je zonder laadstop terug.</p>`;titel='Eerst laden op de zaak'}
+      else{html+=`<p style="margin:0 0 10px"><b>Rij eerst langs de zaak en laad daar zo vol mogelijk</b> (${fmt(Math.max(0,Math.round(om)))} km om). De rit blijft daarna te lang voor één accu, dus je hebt onderweg nog een laadstop nodig.</p>`;stopVan=werk;bereik=vol}}
+    else if(rad<nodig)stopVan=start}
+  else if(rad<nodig)stopVan=start;
+  if(stopVan===start&&rad<nodig){const terug=R.legs[R.legs.length-1],heen=naarR(R.tot-terug);if(rad>=heen+10){stopVan=stops[stops.length-1];stopNaar=thuis;bereik=rad-heen;html+='<p style="margin:0 0 10px">Je komt er wel, maar niet meer terug. Laad bij of na je laatste afspraak.</p>'}}
+  if(!stopVan&&titel==='Laden nodig'){titel='Krappe actieradius';html+='<p style="margin:0 0 10px">Je komt waarschijnlijk rond, maar met weinig over. Laad op de zaak als je daar langskomt.</p>'}
+  if(stopVan&&stopNaar!==thuis){const i0=stopVan===start?0:-1,Rh=routeKm([stopVan,...stops]);
+    if(Rh&&bereik>=naarR(Rh.tot)+10){bereik=bereik-naarR(Rh.tot);stopVan=stops[stops.length-1];stopNaar=thuis;html+='<p style="margin:0 0 10px">Heen red je het, terug niet: laad bij je afspraak of op de terugweg.</p>'}}
+  if(stopVan){const v=await laadstopVoorstel(stopVan,stopNaar,bereik);html+=laadstopHtml(v)}
+  askDialog(titel,html,[{label:'Oké',primary:true}],true);
 }catch(e){}}
 async function agendaRange(d){
   if(!d.missWin){const r=await agendaFor(d.datum);return{...r,events:r.events.map(e=>({...e,_d:d.datum})),label:'op '+fdate(d.datum)}}
@@ -2459,6 +2533,7 @@ $('#bakFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev
     const p=b.prefs||{};xlAuto=p.xlAuto!==false;xlDone=p.xlDone||'';if(p.maxPerDay)maxPerDay=p.maxPerDay;cap=p.cap||null;if(p.fab!==undefined)fab=p.fab;if(p.maxr!==undefined)maxr=p.maxr;if(p.remd)remd=p.remd;dismiss=p.dismiss||'';onderhoud=p.onderhoud||[];banden=p.banden!==false;bandenDone=p.bandenDone||'';sdAan=!!p.sdAan;sdPeriodes=p.sdPeriodes||[];if(Array.isArray(p.plekken))initPlekken(p.plekken);auto=p.auto||{};if(p.ladenGrens!=null)ladenGrens=p.ladenGrens;afstanden=p.afstanden||[];
     await savePrefs();await stap(1,1);pr.innerHTML+=' — klaar, de app laadt opnieuw.';setTimeout(()=>location.reload(),600)}catch(e){$('#bakMsg').textContent='Terugzetten lukte niet ('+(e?.code||e?.message||'fout')+').'}});
 if(LOCAL){setTimeout(()=>{if(plekken)geoPlekken()},2500);$('#localSet').classList.remove('hide');$('#apiKey').value=localStorage.getItem('km-key')||'';$('#tempOn').checked=localStorage.getItem('km-temp')!=='uit';
+  $('#ocmKey').value=localStorage.getItem('km-ocm')||'';$('#ocmKey').addEventListener('change',()=>localStorage.setItem('km-ocm',$('#ocmKey').value.trim()));
   $('#apiKey').addEventListener('change',()=>{localStorage.setItem('km-key',$('#apiKey').value.trim());window.KM_resetSample&&window.KM_resetSample()});
   $('#tempOn').addEventListener('change',()=>localStorage.setItem('km-temp',$('#tempOn').checked?'aan':'uit'));
   $('#odOn').checked=localStorage.getItem('km-od')==='aan';$('#odMap').value=localStorage.getItem('km-odmap')||'';
