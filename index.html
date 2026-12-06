@@ -2275,15 +2275,9 @@ async function laadCheck(rec){try{
     const Rv=routeKm([werk,...stops,thuis]);
     if(Rv&&naarR(Rv.tot)+15<=vol){html+='<p style="margin:0 0 10px"><b>Laad nu op de zaak</b> voordat je weggaat; met een volle accu kom je zonder laadstop terug.</p>';titel='Laad op de zaak'}
     else{html+='<p style="margin:0 0 10px"><b>Laad nu op de zaak</b> zo vol mogelijk. Ook met een volle accu is de rit te lang, dus je hebt onderweg nog een laadstop nodig.</p>';stopVan=werk;bereik=vol}}
-  else if(werk&&W&&hasLoc(W)){/* thuis of elders: eerst langs de zaak? */
-    const naarW=kmBetween(start,werk),Rd=routeKm([werk,...stops,thuis]),om=naarW&&Rd?naarW.km+Rd.tot-R.tot:null;
-    if(naarW&&naarR(naarW.km)+10<=rad&&om!=null&&om<=35){
-      if(naarR(Rd.tot)+15<=vol){html+=`<p style="margin:0 0 10px"><b>Rij eerst langs de zaak en laad daar.</b> Dat is ${fmt(Math.max(0,Math.round(om)))} km om, en met een volle accu kom je zonder laadstop terug.</p>`;titel='Eerst laden op de zaak'}
-      else{html+=`<p style="margin:0 0 10px"><b>Rij eerst langs de zaak en laad daar zo vol mogelijk</b> (${fmt(Math.max(0,Math.round(om)))} km om). De rit blijft daarna te lang voor één accu, dus je hebt onderweg nog een laadstop nodig.</p>`;stopVan=werk;bereik=vol}}
-    else if(rad<nodig)stopVan=start}
   else if(rad<nodig)stopVan=start;
   if(stopVan===start&&rad<nodig){const terug=R.legs[R.legs.length-1],heen=naarR(R.tot-terug);if(rad>=heen+10){stopVan=stops[stops.length-1];stopNaar=thuis;bereik=rad-heen;html+='<p style="margin:0 0 10px">Je komt er wel, maar niet meer terug. Laad bij of na je laatste afspraak.</p>'}}
-  if(!stopVan&&titel==='Laden nodig'){titel='Krappe actieradius';html+='<p style="margin:0 0 10px">Je komt waarschijnlijk rond, maar met weinig over. Laad op de zaak als je daar langskomt.</p>'}
+  if(!stopVan&&titel==='Laden nodig'){titel='Krappe actieradius';html+='<p style="margin:0 0 10px">Je komt waarschijnlijk rond, maar met weinig over.</p>'}
   if(stopVan&&stopNaar!==thuis){const i0=stopVan===start?0:-1,Rh=routeKm([stopVan,...stops]);
     if(Rh&&bereik>=naarR(Rh.tot)+10){bereik=bereik-naarR(Rh.tot);stopVan=stops[stops.length-1];stopNaar=thuis;html+='<p style="margin:0 0 10px">Heen red je het, terug niet: laad bij je afspraak of op de terugweg.</p>'}}
   if(stopVan){const v=await laadstopVoorstel(stopVan,stopNaar,bereik);html+=laadstopHtml(v)}
