@@ -2337,12 +2337,20 @@ if(LOCAL){setTimeout(()=>odSync(),3000);addEventListener('online',()=>setTimeout
 async function bakSave(stil){const data=new TextEncoder().encode(JSON.stringify(bakData())).buffer,fn='Kilometerregistratie_backup_'+today().replace(/-/g,'')+'.json';
   if(!downloads)throw{code:'host_unavailable'};await downloads.save({filename:fn,data});if(LOCAL)localStorage.setItem('km-bak',today());return fn}
 $('#bakSave').addEventListener('click',async()=>{try{const fn=await bakSave();$('#bakMsg').textContent='Back-up opgeslagen: '+fn}catch(e){$('#bakMsg').textContent=e?.code==='declined'?'Opslaan geannuleerd.':'Opslaan lukte niet ('+(e?.code||e?.message||'fout')+').'}});
-async function leesBak(f){let t='';try{t=await f.text()}catch(e){return{fout:`Het bestand "${f.name}" kon niet worden gelezen. Staat het alleen in de cloud? Download het eerst naar je telefoon en probeer het opnieuw.`}}
+function bakTekst(buf){const u=new Uint8Array(buf);let enc='utf-8';
+  if(u[0]===0xFF&&u[1]===0xFE)enc='utf-16le';else if(u[0]===0xFE&&u[1]===0xFF)enc='utf-16be';else if(u.length>3&&u[1]===0&&u[3]===0)enc='utf-16le';else if(u.length>3&&u[0]===0&&u[2]===0)enc='utf-16be';
+  return new TextDecoder(enc).decode(u)}
+function bakJson(t){const pogingen=[t];
+  if(/^[A-Za-z0-9+/=\s_-]+$/.test(t)&&t.length>40)try{const bin=atob(t.replace(/\s/g,'').replace(/-/g,'+').replace(/_/g,'/'));pogingen.push(new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0))))}catch(e){}
+  const i=t.indexOf('{"app"');if(i>0)pogingen.push(t.slice(i,t.lastIndexOf('}')+1));
+  for(const x of pogingen){try{let b=JSON.parse(x);if(typeof b==='string')b=JSON.parse(b);return b}catch(e){}}
+  throw 0}
+async function leesBak(f){let t='';try{t=bakTekst(await f.arrayBuffer())}catch(e){return{fout:`Het bestand "${f.name}" kon niet worden gelezen. Staat het alleen in de cloud? Download het eerst naar je telefoon en probeer het opnieuw.`}}
   t=t.replace(/^﻿/,'').trim();const naam=`"${f.name}" (${Math.max(1,Math.round(f.size/1024))} kB)`;
   if(!t)return{fout:`Het bestand ${naam} is leeg. Maak de back-up opnieuw.`};
   if(t.startsWith('PK'))return{fout:`${naam} is een Excel- of zip-bestand, geen back-up. Een oude kilometerbon importeer je bij Plekken.`};
   if(t.startsWith('<'))return{fout:`${naam} is een webpagina in plaats van het back-upbestand. Dat gebeurt soms bij downloaden uit OneDrive of mail via een link: open het bestand in de OneDrive-app en kies Downloaden, of stuur het als bijlage.`};
-  let b;try{b=JSON.parse(t)}catch(e){return{fout:`${naam} is geen geldig back-upbestand (het is beschadigd of onvolledig). Maak de back-up opnieuw en zet het bestand over zonder het te openen of te bewerken.`}}
+  let b;try{b=bakJson(t)}catch(e){const kort=x=>JSON.stringify(x).slice(1,-1);return{fout:`${naam} kon niet worden gelezen. Het begint met: ${kort(t.slice(0,40))} … en eindigt met: … ${kort(t.slice(-25))}`}}
   if(b&&b.semanticSegments||Array.isArray(b)&&b[0]&&(b[0].visit||b[0].activity))return{fout:`${naam} is je Google Tijdlijn, geen back-up. Die gebruik je bij Plekken → Posities uit Google Tijdlijn.`};
   if(b&&!b.app&&Array.isArray(b.entries)&&b.entries.every(e=>e&&typeof e.stand==='number'))b.app='kilometerregistratie';
   if(b&&b.app==='kilometerregistratie'&&!Array.isArray(b.entries)&&b.data&&Array.isArray(b.data.entries))b={...b.data,app:'kilometerregistratie'};
