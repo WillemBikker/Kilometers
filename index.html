@@ -219,6 +219,7 @@ a.btn{text-decoration:none}
     <button class="btn big" id="startKm" type="button">Rit invoeren</button>
     <label class="btn ghost" for="cam">Foto van de teller</label>
     <button class="btn ghost" id="sdBtn" type="button" aria-pressed="false">SLA-dienst: uit</button>
+    <button class="btn ghost" id="ldBtn" type="button">Hoeveel laden?</button>
   </div>
   <p class="sdinfo hide" id="sdInfo"></p>
   <input id="cam" type="file" accept="image/*" class="hide">
@@ -554,6 +555,12 @@ a.btn{text-decoration:none}
  </div>
 </main>
 
+<div class="ov" id="ldOv" role="dialog" aria-modal="true" aria-labelledby="ldT" style="z-index:10"><div class="sheet" style="max-width:520px"><h3 id="ldT">Hoeveel laden?</h3>
+  <div id="ldWaar" class="note" style="margin:0 0 10px"></div>
+  <div class="f"><label for="ldDest">Waar ga je heen?</label><input id="ldDest" list="ldList" autocomplete="off" placeholder="Kies een plek of typ een adres"><datalist id="ldList"></datalist></div>
+  <div class="acts" style="margin:0 0 10px"><button class="btn small" type="button" id="ldCalc">Bereken</button></div>
+  <div id="ldRes" role="status"></div>
+  <div class="acts2" style="margin-top:12px"><div class="r"><button class="btn pri" type="button" id="ldClose">Sluiten</button></div></div></div></div>
 <div class="ov" id="askOv" role="alertdialog" aria-modal="true" aria-labelledby="askT" style="z-index:11"><div class="sheet" style="max-width:480px"><h3 id="askT"></h3><p id="askP" style="margin:0 0 16px;white-space:pre-line"></p><div class="acts2"><div class="r" id="askBtns"></div></div></div></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="shT">
   <div class="sheet">
@@ -1408,10 +1415,10 @@ async function renderMap(){
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-map]');if(!b)return;mapMode=b.dataset.map;document.querySelectorAll('[data-map]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderMap()});
 if(LOCAL){addEventListener('hashchange',()=>{if(location.hash==='#plekken')setTimeout(renderMap,50)});setTimeout(()=>{$('#mapCard').classList.remove('hide');if(location.hash==='#plekken')renderMap()},600)}
 function renderPlekList(){
-  const el=$('#pList');if(!el)return;const L=plekken||[];
+  const el=$('#pList');if(!el)return;const L=plekken||[];let LP=null;try{LP=laadPlekIds()}catch(e){}
   const ord=c=>{const i=CATS.indexOf(c);return i<0?99:i};
   el.innerHTML=L.length?[...L].sort((a,b)=>ord(a.categorie)-ord(b.categorie)||a.naam.localeCompare(b.naam)).map(p=>{const n=entries.filter(e=>e.loc&&e.loc.plekId===p.id).length;
-    return `<div class="orow"><div><b>${esc(p.naam)}</b>${p.categorie?catTag(p.categorie):'<span class="tag" style="background:var(--warnbg);color:var(--warn)">kies categorie</span>'}<div class="meta">${esc(p.adres||'geen adres')}${p.bron==='foto'?(p.uit==='tijdlijn'?' · positie uit tijdlijn':' · exacte positie'):''}${n?' · '+n+' keer bezocht':''}${hasLoc(p)?` · <a href="https://www.google.com/maps?q=${p.lat},${p.lon}" target="_blank" rel="noopener">kaart</a>`:''}</div></div>
+    return `<div class="orow"><div><b>${esc(p.naam)}</b>${p.categorie?catTag(p.categorie):'<span class="tag" style="background:var(--warnbg);color:var(--warn)">kies categorie</span>'}<div class="meta">${esc(p.adres||'geen adres')}${p.bron==='foto'?(p.uit==='tijdlijn'?' · positie uit tijdlijn':' · exacte positie'):''}${LP&&LP.has(p.id)?' · ⚡ hier kun je laden':''}${n?' · '+n+' keer bezocht':''}${hasLoc(p)?` · <a href="https://www.google.com/maps?q=${p.lat},${p.lon}" target="_blank" rel="noopener">kaart</a>`:''}</div></div>
     <div class="acts"><button class="btn small" type="button" data-pl="edit" data-id="${esc(p.id)}">Bewerken</button><button class="btn small danger" type="button" data-pl="del" data-id="${esc(p.id)}">Verwijderen</button></div></div>`}).join('')
     :'<div class="empty">Nog geen plekken.</div>';
 }
@@ -2343,6 +2350,54 @@ function laadstopHtml(v){if(!v)return'';const L=v.lijst;
   if(!L.length&&v.geenSleutel)h+='<small>Vul bij Instellingen een (gratis) Open Charge Map-sleutel in, dan stelt de app hier snelladers met beoordelingen voor.</small>';
   else if(!L.length)h+='<small>Geen geschikte snellader gevonden langs de route.</small>';
   return h}
+
+/* ---------- laaddoel: tot hoeveel moet ik laden? ---------- */
+const RESERVE=30;
+function laadPlekIds(){const ids=new Set(),s=lastS.filter(e=>!e.geschat);
+  for(let i=1;i<s.length;i++){const e=s[i],p=s[i-1],vl=e.van||p.loc;if(!vl||!vl.plekId)continue;
+    if(e.laden||e.ladenVoor||(num(e.startRadius)!=null&&num(p.radius)!=null&&num(e.startRadius)>num(p.radius)+5))ids.add(vl.plekId)}
+  const W=werkPlek();if(W)ids.add(W.id);for(const p of plekken||[])if(p.laadplek)ids.add(p.id);return ids}
+function kanLaden(l){if(!l)return false;if(isWerk(l))return true;const ids=laadPlekIds();if(l.plekId&&ids.has(l.plekId))return true;
+  const L=locOf(l);return !!L&&eigenLaadplekken().some(c=>hav(c,L)<.3)}
+function volgendLaadpunt(dest){const D=locOf(dest);if(!D)return null;const ids=laadPlekIds(),cand=[];
+  for(const id of ids){const p=plekBy(id);if(p&&hasLoc(p)&&!(dest.plekId===id))cand.push(plLoc(p))}
+  for(const c of eigenLaadplekken())cand.push({naam:c.naam,lat:c.lat,lon:c.lon});
+  let best=null;for(const c of cand){const k=kmBetween(dest,c);if(k&&(!best||k.km<best.km))best={l:c,km:k.km}}return best}
+function laadDoel(van,naar){const k1=kmBetween(van,naar);if(!k1)return null;const eff=recentEff(),r5=v=>Math.ceil(v/5)*5,laadbaar=kanLaden(naar);
+  let doel=r5(k1.km/eff+RESERVE),nxt=null;
+  if(!laadbaar){nxt=volgendLaadpunt(naar);if(nxt)doel=Math.max(doel,r5((k1.km+nxt.km)/eff+15))}
+  return{km1:k1.km,why:k1.why,eff,laadbaar,nxt,doel,vol:num(maxr)||null}}
+function doelTekst(r,naarNaam){let t=`Laad minimaal tot <b>${fmt(r.doel)} km</b> actieradius.`;
+  const uitleg=r.laadbaar?`Naar ${esc(naarNaam)} is ongeveer ${fmt(r.km1)} km; daar kun je weer laden, en je houdt minimaal ${RESERVE} km over.`
+    :r.nxt?`Naar ${esc(naarNaam)} is ongeveer ${fmt(r.km1)} km. Daar heb je nog nooit geladen, dus je moet daarna nog door naar ${esc(r.nxt.l.naam)} (${fmt(r.nxt.km)} km) om te laden. Je houdt op ${esc(naarNaam)} minimaal ${RESERVE} km over.`
+    :`Naar ${esc(naarNaam)} is ongeveer ${fmt(r.km1)} km; je houdt minimaal ${RESERVE} km over. Er is geen bekende laadplek na deze bestemming.`;
+  const vol=r.vol&&r.doel>r.vol?` <b>Dat is meer dan een volle accu (${fmt(r.vol)} km)</b>: laad vol en plan onderweg nog een laadstop.`:'';
+  return `<p style="margin:0 0 6px">${t}${vol}</p><p class="note" style="margin:0">${uitleg} Gerekend met je verbruik van de laatste twee maanden (${Math.round(r.eff*100)}%).</p>`}
+let ldHier=null;
+async function ldGok(){/* waar ben ik en waar ga ik waarschijnlijk heen */
+  const L=[...entries].sort(cmp),last=L[L.length-1];let c=null;try{c=await getPosC()}catch(e){}
+  let hier=null;if(c){const n=nearest({lat:c.lat,lon:c.lon});hier=n?{...plLoc(n.p),lat:c.lat,lon:c.lon}:{naam:'je huidige locatie',lat:c.lat,lon:c.lon}}else if(last&&last.loc)hier={...last.loc};
+  let dest=null,bron='';
+  if(mcpNs){try{const r=await agendaFor(today()),pm=projPlekMap(),nu=new Date(),nuT=pad(nu.getHours())+':'+pad(nu.getMinutes());
+    for(const ev of r.events||[]){const t=String(ev.start&&ev.start.dateTime||'').slice(11,16);if(t&&t<nuT)continue;const m=evMatches(ev,pm);if(m.plekken[0]&&!(hier&&samePl(hier,plLoc(m.plekken[0])))){dest=plLoc(m.plekken[0]);bron='volgens je agenda'+(t?' ('+t+')':'');break}}}catch(e){}}
+  if(!dest&&hier&&hier.plekId){const uur=new Date().getHours(),cnt={};for(const x of ritten(lastS)){if(!x.vl||x.vl.plekId!==hier.plekId||!x.e.loc||!x.e.loc.plekId||x.e.loc.plekId===hier.plekId)continue;
+      const h=x.e.tijd?+x.e.tijd.slice(0,2):null,w=h==null?1:Math.abs(h-uur)<=3?3:1;cnt[x.e.loc.plekId]=(cnt[x.e.loc.plekId]||0)+w}
+    const b=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];if(b){dest=plLoc(plekBy(b[0]));bron='waar je vanaf hier meestal heen rijdt'}}
+  if(!dest){const T=thuisPlek();if(T&&!(hier&&hier.plekId===T.id)){dest=plLoc(T);bron='naar huis'}}
+  return{hier,dest,bron,last}}
+async function ldRekenen(){const q=$('#ldDest').value.trim(),res=$('#ldRes');if(!q){res.innerHTML='<p class="note">Kies of typ waar je heen gaat.</p>';return}
+  if(!ldHier){res.innerHTML='<p class="note">Je locatie is onbekend. Zet locatie aan voor deze app, of voer eerst een stand in.</p>';return}
+  let naar=null;const p=plekByNaam(q);if(p)naar=plLoc(p);else{res.innerHTML='<p class="note"><span class="spin"></span>Adres zoeken…</p>';try{const g=await pdok(q);if(g)naar={naam:q,lat:g.lat,lon:g.lon}}catch(e){}}
+  if(!naar||!locOf(naar)&&!naar.plekId){res.innerHTML='<p class="note">Die plek kan ik niet vinden. Kies een opgeslagen plek of typ een volledig adres.</p>';return}
+  const r=laadDoel(ldHier,naar);if(!r){res.innerHTML='<p class="note">De afstand naar die plek is onbekend (geen positie).</p>';return}
+  res.innerHTML=`<div style="padding:12px 14px;border-radius:12px;background:var(--card)">${doelTekst(r,naar.naam)}</div>`}
+$('#ldBtn').addEventListener('click',async()=>{$('#ldOv').classList.add('on');$('#ldRes').innerHTML='';$('#ldDest').value='';$('#ldWaar').innerHTML='<span class="spin"></span>Locatie bepalen…';
+  $('#ldList').innerHTML=(plekken||[]).map(p=>`<option value="${esc(p.naam)}">`).join('');
+  const g=await ldGok();ldHier=g.hier;
+  $('#ldWaar').innerHTML=(g.hier?`Je bent bij <b>${esc(g.hier.naam)}</b>.`:'Je locatie is onbekend.')+(g.last&&num(g.last.radius)!=null?` Laatste stand: ${fmt(num(g.last.radius))} km actieradius.`:'')+(g.dest?`<br>Waarschijnlijk ga je naar <b>${esc(g.dest.naam)}</b> (${esc(g.bron)}). Klopt dat niet, kies dan hieronder een andere plek.`:'');
+  if(g.dest){$('#ldDest').value=g.dest.naam;ldRekenen()}else $('#ldDest').focus()});
+$('#ldCalc').addEventListener('click',ldRekenen);$('#ldDest').addEventListener('change',ldRekenen);$('#ldDest').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ldRekenen()}});
+$('#ldClose').addEventListener('click',()=>$('#ldOv').classList.remove('on'));
 async function laadCheck(rec){try{
   if(!mcpNs||!rec||num(rec.radius)==null||rec.datum!==today())return;
   const last=[...entries].sort(cmp).pop();if(!last||last.id!==rec.id)return;
@@ -2365,14 +2420,14 @@ async function laadCheck(rec){try{
   let titel='Laden nodig',stopVan=null,stopNaar=stops[0],bereik=rad;
   if(werk&&isWerk(start)){/* nu op de zaak */
     const Rv=routeKm([werk,...stops,thuis]);
-    if(Rv&&naarR(Rv.tot)+15<=vol){html+='<p style="margin:0 0 10px"><b>Laad nu op de zaak</b> voordat je weggaat; met een volle accu kom je zonder laadstop terug.</p>';titel='Laad op de zaak'}
+    if(Rv&&naarR(Rv.tot)+15<=vol){const ld=laadDoel(werk,stops[0]);html+='<p style="margin:0 0 10px"><b>Laad nu op de zaak</b> voordat je weggaat.</p>'+(ld?doelTekst(ld,stops[0].naam):'');titel='Laad op de zaak'}
     else{html+='<p style="margin:0 0 10px"><b>Laad nu op de zaak</b> zo vol mogelijk. Ook met een volle accu is de rit te lang, dus je hebt onderweg nog een laadstop nodig.</p>';stopVan=werk;bereik=vol}}
   else if(rad<nodig)stopVan=start;
   if(stopVan===start&&rad<nodig){const terug=R.legs[R.legs.length-1],heen=naarR(R.tot-terug);if(rad>=heen+10){stopVan=stops[stops.length-1];stopNaar=thuis;bereik=rad-heen;html+='<p style="margin:0 0 10px">Je komt er wel, maar niet meer terug. Laad bij of na je laatste afspraak.</p>'}}
   if(!stopVan&&titel==='Laden nodig'){titel='Krappe actieradius';html+='<p style="margin:0 0 10px">Je komt waarschijnlijk rond, maar met weinig over.</p>'}
   if(stopVan&&stopNaar!==thuis){const i0=stopVan===start?0:-1,Rh=routeKm([stopVan,...stops]);
     if(Rh&&bereik>=naarR(Rh.tot)+10){bereik=bereik-naarR(Rh.tot);stopVan=stops[stops.length-1];stopNaar=thuis;html+='<p style="margin:0 0 10px">Heen red je het, terug niet: laad bij je afspraak of op de terugweg.</p>'}}
-  if(stopVan){const v=await laadstopVoorstel(stopVan,stopNaar,bereik);html+=laadstopHtml(v)}
+  if(stopVan){const v=await laadstopVoorstel(stopVan,stopNaar,bereik);html+=laadstopHtml(v);if(v&&v.lijst&&v.lijst[0]){const ld=laadDoel({naam:v.lijst[0].naam,lat:v.lijst[0].lat,lon:v.lijst[0].lon},stopNaar);if(ld)html+=`<div style="margin-top:8px">Bij ${esc(v.lijst[0].naam)}: ${doelTekst(ld,stopNaar.naam)}</div>`}}
   askDialog(titel,html,[{label:'Oké',primary:true}],true);
 }catch(e){}}
 async function agendaRange(d){
