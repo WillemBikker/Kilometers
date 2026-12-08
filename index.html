@@ -2437,18 +2437,34 @@ $('#navBody').addEventListener('click',ev=>{const b=ev.target.closest('[data-nav
 $('#navOther').addEventListener('click',()=>{const q=$('#navDest').value.trim();if(!q){$('#navDest').focus();return}const p=plekByNaam(q);$('#navOv').classList.remove('on');navGo(p?plLoc(p):{naam:q})});
 $('#navDest').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#navOther').click()}});
 $('#navClose').addEventListener('click',()=>$('#navOv').classList.remove('on'));
+function waarHeen(van,uur,wd){/* meest waarschijnlijke volgende bestemming vanaf een plek */
+  if(!van||!van.plekId)return null;const cnt={};
+  for(const x of ritten(lastS)){if(!x.vl||x.vl.plekId!==van.plekId||!x.e.loc||!x.e.loc.plekId||x.e.loc.plekId===van.plekId||x.gat)continue;
+    const h=x.e.tijd?+x.e.tijd.slice(0,2):null,d=new Date(x.e.datum+'T12:00').getDay();let w=h==null?1:Math.abs(h-uur)<=3?3:1;if(d===wd)w*=2;cnt[x.e.loc.plekId]=(cnt[x.e.loc.plekId]||0)+w}
+  const b=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];return b&&plekBy(b[0])?plLoc(plekBy(b[0])):null}
+async function laadGok(rec){try{
+  const nu=new Date(),key=rec.datum+'g';if(localStorage.getItem('km-laadw')===key)return;
+  const dest=waarHeen(rec.loc,nu.getHours(),nu.getDay());if(!dest)return;
+  const r=laadDoel(rec.loc,dest),rad=num(rec.radius);if(!r||rad>=r.doel)return;
+  try{localStorage.setItem('km-laadw',key)}catch(e){}
+  let html=`<p style="margin:0 0 10px">Vanaf ${esc(rec.loc.naam)} rijd je op dit moment meestal naar <b>${esc(dest.naam)}</b> (ongeveer ${fmt(r.km1)} km). Met ${fmt(rad)} km actieradius kom je daar niet met minimaal ${RESERVE} km aan${r.laadbaar?'':', en daar kun je niet laden'}.</p>`;
+  if(kanLaden(rec.loc))html+=`<p style="margin:0 0 6px"><b>Laad hier eerst</b> ${r.vol&&r.doel>r.vol?'<b>vol</b>; ook dan heb je onderweg nog een laadstop nodig.':`tot minimaal <b>${fmt(r.doel)} km</b> (nog ${fmt(r.doel-rad)} km bijladen).`}</p>`;
+  else{const v=await laadstopVoorstel(rec.loc,dest,rad);html+=laadstopHtml(v);const c=v&&v.lijst&&v.lijst[0];if(c){const ld=laadDoel({naam:c.naam,lat:c.lat,lon:c.lon},dest);if(ld)html+=`<div style="margin-top:8px">Bij ${esc(c.naam)}: ${doelTekst(ld,dest.naam)}</div>`}}
+  html+=`<p class="note" style="margin:10px 0 0">Ga je ergens anders heen? Gebruik dan "Hoeveel laden?" of "Start navigatie" op het hoofdscherm.</p>`;
+  askDialog('Waarschijnlijk laden nodig',html,[{label:'Oké',primary:true}],true)}catch(e){}}
 async function laadCheck(rec){try{
-  if(!mcpNs||!rec||num(rec.radius)==null||rec.datum!==today())return;
+  if(!rec||num(rec.radius)==null||rec.datum!==today())return;
   const last=[...entries].sort(cmp).pop();if(!last||last.id!==rec.id)return;
+  if(!mcpNs){if(new Date().getHours()<15)await laadGok(rec);return}
   const nu=new Date(),avond=nu.getHours()>=15,dag=avond?nextDay(rec.datum):rec.datum,nuT=pad(nu.getHours())+':'+pad(nu.getMinutes());
   if(localStorage.getItem('km-laadw')===dag+(avond?'a':'d'))return;
-  const r=await agendaFor(dag);if(r.err||!r.events.length)return;
+  const r=await agendaFor(dag);if(r.err||!r.events.length){if(!avond)await laadGok(rec);return}
   const pm=projPlekMap(),stops=[];
   for(const ev of r.events){const t=String(ev.start&&ev.start.dateTime||'').slice(11,16);if(!avond&&t&&t<nuT)continue;
     const m=evMatches(ev,pm);let st=m.plekken[0]?plLoc(m.plekken[0]):null;
     if(!st&&LOCAL&&ev.location&&!/^https?:|teams|meet\.google|zoom|webex/i.test(ev.location)){try{const g=await pdok(ev.location);if(g)st={naam:String(ev.location).split(',')[0],lat:g.lat,lon:g.lon}}catch(e){}}
     if(st&&!isWerk(st)&&catOf(st)!=='Thuis'&&!(stops.length&&samePl(stops[stops.length-1],st)))stops.push(st)}
-  if(!stops.length)return;
+  if(!stops.length){if(!avond)await laadGok(rec);return}
   const W=werkPlek(),werk=W?plLoc(W):null,thuisP=thuisPlek(),thuis=thuisP?plLoc(thuisP):rec.loc,start=rec.loc&&(rec.loc.plekId||hasLoc(rec.loc))?rec.loc:thuis;
   const eff=recentEff(),rad=num(rec.radius),vol=num(maxr)||rad,naarR=km=>Math.round(km/eff);
   const R=routeKm([start,...stops,thuis]);if(!R)return;const nodig=naarR(R.tot);
