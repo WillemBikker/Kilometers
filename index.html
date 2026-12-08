@@ -505,6 +505,9 @@ a.btn{text-decoration:none}
     <div class="acts"><button class="btn pri" type="button" id="bakSave">Back-up maken</button><label class="btn" for="bakFile">Back-up terugzetten</label><input id="bakFile" type="file" class="hide"></div>
     <p class="note uitleg" id="bakNote">Het bestand (.json) bevat alles behalve de foto's. Bewaar het bijvoorbeeld in je OneDrive of Google Drive. Met "terugzetten" vervang je wat nu in de app staat door de inhoud van het bestand.</p>
     <p class="note" id="bakMsg" role="status"></p>
+    <div id="bakAutoBox" class="hide"><div class="f" style="max-width:320px"><label for="bakAuto">Automatische back-up</label><select id="bakAuto"><option value="0">Uit</option><option value="1">Elke dag</option><option value="7">Elke week</option><option value="30">Elke maand</option></select></div>
+      <p class="note" id="bakLast" style="margin-top:-4px"></p>
+      <p class="note uitleg">De app zet het back-upbestand vanzelf in de map Download van je telefoon, de eerste keer dat je de app gebruikt nadat de termijn voorbij is. Zo ben je je ritten niet kwijt als je Chrome leegmaakt of een nieuwe telefoon krijgt. Oude back-ups kun je gewoon weggooien; de nieuwste is genoeg.</p></div>
     <div id="localSet" class="hide">
       <h3 class="ch">Foto's uitlezen</h3>
       <div class="f" style="max-width:520px"><label for="apiKey">Anthropic API-sleutel <span class="opt">optioneel</span></label><input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…"></div>
@@ -2689,7 +2692,19 @@ async function odSync(retry){
 if(LOCAL){setTimeout(()=>odSync(),3000);addEventListener('online',()=>setTimeout(odSync,1500));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(odSync,500)})}
 async function bakSave(stil){const data=new TextEncoder().encode(JSON.stringify(bakData())).buffer,fn='Kilometerregistratie_backup_'+today().replace(/-/g,'')+'.json';
   if(!downloads)throw{code:'host_unavailable'};await downloads.save({filename:fn,data});if(LOCAL)localStorage.setItem('km-bak',today());return fn}
-$('#bakSave').addEventListener('click',async()=>{try{const fn=await bakSave();$('#bakMsg').textContent='Back-up opgeslagen: '+fn}catch(e){$('#bakMsg').textContent=e?.code==='declined'?'Opslaan geannuleerd.':'Opslaan lukte niet ('+(e?.code||e?.message||'fout')+').'}});
+$('#bakSave').addEventListener('click',async()=>{try{const fn=await bakSave();$('#bakMsg').textContent='Back-up opgeslagen: '+fn;renderBakLast()}catch(e){$('#bakMsg').textContent=e?.code==='declined'?'Opslaan geannuleerd.':'Opslaan lukte niet ('+(e?.code||e?.message||'fout')+').'}});
+
+/* ---------- automatische back-up ---------- */
+const bakDagen=()=>{const v=localStorage.getItem('km-bakauto');return v==null?7:+v};
+function renderBakLast(){const el=$('#bakLast');if(!el)return;const l=localStorage.getItem('km-bak'),d=bakDagen();
+  el.textContent=l?`Laatste back-up: ${fdate(l)}.${d?` Volgende: rond ${fdate(addDays(l,d))}.`:''}`:'Nog geen back-up gemaakt.'}
+const addDays=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+function autoBak(){try{if(!LOCAL||!downloads||!entries.length)return;const d=bakDagen();if(!d)return;const l=localStorage.getItem('km-bak');
+  if(l&&addDays(l,d)>today())return;
+  bakSave(true).then(fn=>{const m=$('#procMsg');if(m){m.textContent=`Automatische back-up opgeslagen in Download: ${fn}`;m.classList.remove('hide');setTimeout(()=>m.classList.add('hide'),6000)}renderBakLast()}).catch(()=>{})}catch(e){}}
+if(LOCAL){$('#bakAutoBox').classList.remove('hide');$('#bakAuto').value=String(bakDagen());renderBakLast();
+  $('#bakAuto').addEventListener('change',()=>{localStorage.setItem('km-bakauto',$('#bakAuto').value);renderBakLast()});
+  ['#startKm','#navBtn','#ldBtn'].forEach(id=>{const b=$(id);if(b)b.addEventListener('click',autoBak,true)})}
 function bakTekst(buf){const u=new Uint8Array(buf);let enc='utf-8';
   if(u[0]===0xFF&&u[1]===0xFE)enc='utf-16le';else if(u[0]===0xFE&&u[1]===0xFF)enc='utf-16be';else if(u.length>3&&u[1]===0&&u[3]===0)enc='utf-16le';else if(u.length>3&&u[0]===0&&u[2]===0)enc='utf-16be';
   return new TextDecoder(enc).decode(u)}
