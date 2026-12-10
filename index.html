@@ -316,11 +316,11 @@ a.btn{text-decoration:none}
       <div class="fig" id="g2"><svg role="img" aria-label="Rendement van de actieradius per maand"></svg></div>
     </div>
     <div class="gcard" id="c_g14">
-      <div class="gh"><div><h3>Rendement over de actieradius</h3><p class="gsub">Gereden km tegenover verbruikte actieradius, per stuk van de accu</p></div><div class="kpi" id="k_g14"></div></div>
-      <div class="seg2" role="group" aria-label="Welke ritten"><button class="btn small" type="button" data-g14="warm" aria-pressed="true">Vanaf 10°C</button><button class="btn small" type="button" data-g14="alles" aria-pressed="false">Alle ritten</button></div>
-      <div class="lg"><span><i style="background:var(--blue);border-radius:50%"></i>85% of hoger</span><span><i style="background:var(--acc);border-radius:50%"></i>onder 85%</span><span>groter = meer gemeten</span><span>streep = 100%</span></div>
+      <div class="gh"><div><h3>Rendement over de actieradius</h3><p class="gsub">Loopt de actieradius aan het begin of eind van de accu sneller terug? Gecorrigeerd voor de temperatuur</p></div><div class="kpi" id="k_g14"></div></div>
+      <div class="seg2" role="group" aria-label="Welke ritten"><button class="btn small" type="button" data-g14="norm" aria-pressed="true">Gecorrigeerd</button><button class="btn small" type="button" data-g14="temp" aria-pressed="false">Per temperatuur</button></div>
+      <div class="lg" id="lg_g14"></div>
       <div class="fig" id="g14" style=height:230px><svg role="img" aria-label="Rendement per stuk actieradius, van volle naar lege accu"></svg></div>
-      <p class="note uitleg">Links staat een volle accu, rechts een lege. Per stuk van 20 km actieradius zie je hoeveel kilometer je echt reed voor die 20 km: 100% betekent dat de actieradius precies klopt, onder 100% loopt hij sneller terug dan je rijdt. Een rit telt mee voor elk stuk dat hij doorloopt. Standaard tellen alleen ritten vanaf 10°C, zodat kou het beeld niet vertekent.</p>
+      <p class="note uitleg">Links staat een volle accu, rechts een lege. Kou heeft veel meer invloed op het rendement dan de stand van de accu, dus de app haalt dat eerst weg. Bij <b>Gecorrigeerd</b> vergelijkt hij elke rit met wat normaal is bij die buitentemperatuur (uit de grafiek Rendement en buitentemperatuur): 100% is normaal voor die temperatuur, eronder loopt de actieradius in dat stuk van de accu sneller terug dan je mag verwachten. Bij <b>Per temperatuur</b> zie je het rendement zelf, met een aparte lijn voor koud, fris en warm weer. Ritten zonder temperatuur tellen niet mee.</p>
     </div>
     <div class="gcard" id="c_g5">
       <div class="gh"><div><h3>Rendement en buitentemperatuur</h3><p class="gsub">Elke rit als stip; de lijn toont de trend</p></div><div class="kpi" id="k_g5"></div></div>
@@ -759,7 +759,7 @@ fig('#g7',(W,H)=>{
 });
 
 /* ---------- grafieken: categorieën en extra grafieken ---------- */
-let gcat=localStorage.getItem('km-gcat')||'km',g3Range=14,g10Mode='cat',g14Mode='warm';
+let gcat=localStorage.getItem('km-gcat')||'km',g3Range=14,g10Mode='cat',g14Mode='norm';
 function setGcat(c){gcat=c;try{localStorage.setItem('km-gcat',c)}catch(e){}document.querySelectorAll('[data-gcat]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.gcat===c)));document.querySelectorAll('[data-gc]').forEach(x=>x.hidden=x.dataset.gc!==c);setTimeout(redrawFigs,0)}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-gcat],[data-g3],[data-g10],[data-g14]');if(!b)return;
   if(b.dataset.g14){g14Mode=b.dataset.g14;document.querySelectorAll('[data-g14]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));redrawFigs()}
@@ -886,22 +886,33 @@ fig('#g15',(W,H)=>{
   return out;
 });
 fig('#g14',(W,H)=>{
-  const S=20,segs=lastS.filter(e=>e.seg&&e.seg.drop>0&&e.seg.km>0&&!e.kmGeschat&&(g14Mode==='alles'||(e.seg.temp!=null&&e.seg.temp>=10)));
-  if(segs.length<3)return empty(W,H,g14Mode==='warm'?'Nog te weinig ritten vanaf 10°C':'Nog te weinig ritten met actieradius');
-  const top=Math.max(maxr||0,...segs.map(e=>num(e.radius)+e.seg.drop)),nb=Math.ceil(top/S),B=Array.from({length:nb},()=>({km:0,dr:0,n:0}));
-  for(const e of segs){const lo=num(e.radius),hi=lo+e.seg.drop;for(let i=Math.floor(lo/S);i<nb&&i*S<hi;i++){const ov=Math.min(hi,(i+1)*S)-Math.max(lo,i*S);if(ov<=0)continue;B[i].km+=e.seg.km*ov/e.seg.drop;B[i].dr+=ov;B[i].n++}}
-  const pts=B.map((b,i)=>({i,mid:i*S+S/2,v:b.dr>=15?b.km/b.dr*100:null,dr:b.dr,n:b.n})).filter(q=>q.v!=null);
-  if(pts.length<2)return empty(W,H,'Nog te weinig gegevens');
-  const half=top/2,agg=f=>{const q=B.filter((b,i)=>f(i*S+S/2));const k=q.reduce((a,b)=>a+b.km,0),d=q.reduce((a,b)=>a+b.dr,0);return d>=15?Math.round(k/d*100):null},hoog=agg(m=>m>=half),laag=agg(m=>m<half);
-  kpi('g14',hoog!=null&&laag!=null?`${hoog}% → ${laag}%<small>bovenste helft → onderste helft</small>`:`${Math.round(pts.reduce((a,q)=>a+q.v,0)/pts.length)}%<small>gemiddeld</small>`,hoog!=null&&laag!=null&&hoog<laag-5);
-  const P={l:42,r:12,t:14,b:34},iw=W-P.l-P.r,ih=H-P.t-P.b,vs=pts.map(q=>q.v),y0=Math.min(80,Math.floor((Math.min(...vs)-5)/10)*10),y1=Math.max(110,Math.ceil((Math.max(...vs)+5)/10)*10);
-  const X=m=>P.l+iw*(1-m/(nb*S)),Y=v=>P.t+ih*(1-(v-y0)/(y1-y0)),st=(y1-y0)>60?20:10,dmax=Math.max(...pts.map(q=>q.dr));
+  const S=20,lg=$('#lg_g14'),alle=lastS.filter(e=>e.seg&&e.seg.drop>0&&e.seg.km>0&&!e.kmGeschat&&e.seg.temp!=null);
+  if(alle.length<3){lg.innerHTML='';return empty(W,H,'Nog te weinig ritten met actieradius en temperatuur')}
+  const fit=tempFit(lastS).fit,mode=g14Mode==='norm'&&!fit?'temp':g14Mode;
+  const top=Math.max(maxr||0,...alle.map(e=>num(e.radius)+e.seg.drop)),nb=Math.ceil(top/S);
+  const bins=(segs,w)=>{const B=Array.from({length:nb},()=>({km:0,dr:0,n:0}));
+    for(const e of segs){const lo=num(e.radius),hi=lo+e.seg.drop,f=w(e);for(let i=Math.floor(lo/S);i<nb&&i*S<hi;i++){const ov=Math.min(hi,(i+1)*S)-Math.max(lo,i*S);if(ov<=0)continue;B[i].km+=e.seg.km*f*ov/e.seg.drop;B[i].dr+=ov;B[i].n++}}
+    return B};
+  const pts=B=>B.map((b,i)=>({i,mid:i*S+S/2,v:b.dr>=15?b.km/b.dr*100:null,dr:b.dr,n:b.n})).filter(q=>q.v!=null);
+  let series;
+  if(mode==='norm'){const exp=e=>Math.max(30,fit.at(e.seg.temp));series=[{naam:'Gecorrigeerd',kleur:'var(--blue)',B:bins(alle,e=>100/exp(e))}]}
+  else series=[{naam:'Koud (onder 5°C)',kleur:'var(--blue)',f:e=>e.seg.temp<5},{naam:'Fris (5–12°C)',kleur:'var(--acc)',f:e=>e.seg.temp>=5&&e.seg.temp<12},{naam:'Warm (12°C en hoger)',kleur:'var(--mut)',f:e=>e.seg.temp>=12}]
+    .map(x=>({...x,B:bins(alle.filter(x.f),()=>1)}));
+  series.forEach(x=>x.p=pts(x.B));series=series.filter(x=>x.p.length>=2);
+  if(!series.length){lg.innerHTML='';return empty(W,H,'Nog te weinig gegevens')}
+  lg.innerHTML=(mode==='norm'?'<span><i style="background:var(--blue);border-radius:50%"></i>Rendement t.o.v. normaal bij die temperatuur</span>':series.map(x=>`<span><i style="background:${x.kleur};border-radius:50%"></i>${esc(x.naam)}</span>`).join(''))+'<span>groter = meer gemeten</span><span>streep = 100%</span>';
+  const half=top/2,agg=(B,f)=>{const q=B.filter((b,i)=>f(i*S+S/2));const k=q.reduce((a,b)=>a+b.km,0),d=q.reduce((a,b)=>a+b.dr,0);return d>=15?Math.round(k/d*100):null};
+  {const B=mode==='norm'?series[0].B:bins(alle,()=>1),hoog=agg(B,m=>m>=half),laag=agg(B,m=>m<half);
+    kpi('g14',hoog!=null&&laag!=null?`${hoog}% → ${laag}%<small>${mode==='norm'?'gecorrigeerd, ':''}bovenste → onderste helft</small>`:'–',hoog!=null&&laag!=null&&hoog<laag-5)}
+  if(g14Mode==='norm'&&!fit)lg.innerHTML+='<span>(nog te weinig temperatuurverschil om te corrigeren)</span>';
+  const P={l:42,r:12,t:14,b:34},iw=W-P.l-P.r,ih=H-P.t-P.b,vs=series.flatMap(x=>x.p.map(q=>q.v)),y0=Math.min(80,Math.floor((Math.min(...vs)-5)/10)*10),y1=Math.max(110,Math.ceil((Math.max(...vs)+5)/10)*10);
+  const X=m=>P.l+iw*(1-m/(nb*S)),Y=v=>P.t+ih*(1-(v-y0)/(y1-y0)),st=(y1-y0)>60?20:10,dmax=Math.max(...series.flatMap(x=>x.p.map(q=>q.dr)));
   let out='';for(let v=y0;v<=y1;v+=st)out+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/>`+T(P.l-6,Y(v)+4,v+'%','end');
   out+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(100)}" y2="${Y(100)}" stroke="var(--ink)" stroke-dasharray="5 4" opacity=".55"/>`;
   const lstep=nb>10?2:1;for(let i=0;i<=nb;i+=lstep*2>nb?1:lstep*2)out+=T(X(i*S),H-P.b+16,fmt(i*S),'middle');
   out+=T(P.l,H-4,'← vol','start')+T(W-P.r,H-4,'leeg →','end')+T(P.l+iw/2,H-4,'actieradius op het display (km)','middle');
-  out+=`<polyline fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map(q=>X(q.mid).toFixed(1)+','+Y(q.v).toFixed(1)).join(' ')}"/>`;
-  for(const q of pts){const r=3+5*Math.sqrt(q.dr/dmax);out+=`<circle cx="${X(q.mid).toFixed(1)}" cy="${Y(q.v).toFixed(1)}" r="${r.toFixed(1)}" fill="${q.v<85?'var(--acc)':'var(--blue)'}" stroke="var(--bg)" stroke-width="1.5"><title>${esc(`${fmt(q.i*S+S)}–${fmt(q.i*S)} km actieradius: ${Math.round(q.v)}% (${fmt(Math.round(q.dr))} km actieradius gemeten, ${q.n} ritten)`)}</title></circle>`}
+  for(const x of series){out+=`<polyline fill="none" stroke="${x.kleur}" stroke-width="2.5" stroke-linejoin="round" points="${x.p.map(q=>X(q.mid).toFixed(1)+','+Y(q.v).toFixed(1)).join(' ')}"/>`;
+    for(const q of x.p){const r=3+5*Math.sqrt(q.dr/dmax);out+=`<circle cx="${X(q.mid).toFixed(1)}" cy="${Y(q.v).toFixed(1)}" r="${r.toFixed(1)}" fill="${x.kleur}" stroke="var(--bg)" stroke-width="1.5"><title>${esc(`${x.naam}: ${fmt(q.i*S+S)}–${fmt(q.i*S)} km actieradius: ${Math.round(q.v)}% (${fmt(Math.round(q.dr))} km gemeten, ${q.n} ritten)`)}</title></circle>`}}
   return out;
 });
 fig('#g13',(W,H)=>{
