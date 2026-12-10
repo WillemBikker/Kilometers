@@ -1724,7 +1724,7 @@ function nextByTime(d){const k=d.datum+' '+(d.tijd||'00:00');return entries.filt
 function prevByTime(d){const k=d.datum+' '+(d.tijd||'99:99');return entries.filter(x=>!x.geschat&&x.id!==d.id&&(x.datum+' '+(x.tijd||'00:00'))<=k).sort(cmp).pop()}
 function kmBetween(vl,nl,excl){
   if(!vl||!nl)return null;let km=null,why='';
-  if(vl.plekId&&nl.plekId){const tk=typicalKm(vl.plekId,nl.plekId,excl);if(tk){km=tk.km;why=`normaal voor ${vl.naam} naar ${nl.naam}, ${tk.n} keer gereden`}}
+  if(vl.plekId&&nl.plekId){const tk=typicalKm(vl.plekId,nl.plekId,excl,1);if(tk){km=tk.km;why=tk.n===1?`zelfde als je rit ${tk.andersom?`${nl.naam} naar ${vl.naam} (andersom gereden)`:`${vl.naam} naar ${nl.naam}`} op ${fdate(tk.enkel.datum)}${tk.enkel.geschat?', km geschat':''}`:`normaal voor ${vl.naam} naar ${nl.naam}, ${tk.n} keer gereden`}}
   if(km==null&&vl.plekId&&nl.plekId){const af=afstanden.find(x=>!x.via&&((x.a===vl.plekId&&x.b===nl.plekId)||(x.b===vl.plekId&&x.a===nl.plekId)));if(af){km=af.km;why=`volgens je afstandentabel: ${vl.naam} naar ${nl.naam}`}}
   if(km==null){const fx=l=>hasLoc(l)?l:l.plekId&&plekBy(l.plekId)&&hasLoc(plekBy(l.plekId))?{...l,lat:plekBy(l.plekId).lat,lon:plekBy(l.plekId).lon}:l;vl=fx(vl);nl=fx(nl)}
   if(km==null&&hasLoc(vl)&&hasLoc(nl)){const h=hav(vl,nl);if(h>=1){km=Math.round(h*1.3);why=`${fmt(h)} km hemelsbreed van ${vl.naam||'de vorige plek'} naar ${nl.naam||'hier'}, keer 1,3 voor de weg`}}
@@ -1816,11 +1816,12 @@ function ritten(s){const r=[];let p=null;for(const e of s){if(e.geschat)continue
 let tsFor=null,tsMap=null;
 function tripStats(){
   if(tsFor===entries)return tsMap;tsFor=entries;tsMap={};
-  for(const x of ritten([...entries].sort(cmp))){const a=x.vl&&x.vl.plekId,b=x.e.loc&&x.e.loc.plekId;if(!a||!b)continue;const k=[a,b].sort().join('|');(tsMap[k]=tsMap[k]||[]).push({id:x.e.id,km:x.km,route:x.e.route||''})}
+  for(const x of ritten([...entries].sort(cmp))){const a=x.vl&&x.vl.plekId,b=x.e.loc&&x.e.loc.plekId;if(!a||!b)continue;const k=[a,b].sort().join('|');(tsMap[k]=tsMap[k]||[]).push({id:x.e.id,km:x.km,route:x.e.route||'',van:a,datum:x.e.datum,geschat:!!x.e.kmGeschat})}
   return tsMap;
 }
-function typicalKm(a,b,excl){
-  const l=(tripStats()[[a,b].sort().join('|')]||[]).filter(x=>x.id!==excl);if(l.length<2)return null;
+function typicalKm(a,b,excl,min=2){
+  const l=(tripStats()[[a,b].sort().join('|')]||[]).filter(x=>x.id!==excl);if(l.length<min)return null;
+  if(l.length===1){const x=l[0];if(/\bvia\b/i.test(x.route))return null;return{km:Math.round(x.km),n:1,route:x.route,enkel:x,andersom:x.van!==a}}
   const v=l.map(x=>x.km).sort((x,y)=>x-y),med=v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2;
   const normal=l.filter(x=>x.km<=med*1.3+5&&x.km>=med*.7-5&&x.route).pop();
   return{km:Math.round(med),n:l.length,route:normal?normal.route:''};
