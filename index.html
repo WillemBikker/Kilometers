@@ -223,6 +223,7 @@ a.btn{text-decoration:none}
   </div>
   <input id="cam" type="file" accept="image/*" class="hide">
   <p class="sdinfo hide" id="procMsg" role="status"></p>
+  <p class="sdinfo hide" id="rdwMsg" role="status"></p>
   <div id="mode" class="banner hide"></div>
 </div></header>
 
@@ -471,6 +472,7 @@ a.btn{text-decoration:none}
         <div class="f"><label for="aBedr">Naam onderneming</label><input id="aBedr" autocomplete="off" placeholder="DH Automation Technology"></div>
       </div>
       <p class="note uitleg" style="margin-top:-4px">Staat bovenaan in de app, op de kilometerbon in Excel (en in de bestandsnaam) en in het maandoverzicht.</p>
+      <div id="rdwBox" style="max-width:520px;margin:4px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px"><b>Gegevens van de RDW</b><div id="rdwInfo" class="note" style="margin:4px 0 6px">Vul je kenteken in.</div><button class="btn small" type="button" id="rdwVernieuw">Opnieuw ophalen</button></div>
       <h3 class="ch">Controles en accu</h3>
       <div class="f" style="max-width:320px">
         <label for="fab">Actieradius fabriek, bij volle accu (km)</label>
@@ -517,6 +519,10 @@ a.btn{text-decoration:none}
       <div class="f" style="max-width:520px"><label for="ocmKey">Open Charge Map-sleutel <span class="opt">optioneel</span></label><input id="ocmKey" type="password" autocomplete="off" placeholder="xxxxxxxx-xxxx-…"></div>
       <div class="acts"><button class="btn small" type="button" id="ocmTest">Sleutel testen</button></div><p class="note" id="ocmMsg" role="status"></p>
       <p class="note uitleg">Is je actieradius te laag voor een afspraak in je agenda, dan stelt de app een laadstop voor. Eerst plekken waar je eerder laadde, daarna snelladers langs de route, gekozen op beoordelingen en meldingen van andere rijders. Voor die snelladers is een gratis sleutel van openchargemap.org nodig (account maken, dan My Profile → My Apps → Register an application). De sleutel blijft alleen op deze telefoon.</p>
+      <h3 class="ch">TomTom-routes</h3>
+      <div class="f" style="max-width:520px"><label for="ttKey">TomTom-sleutel <span class="opt">optioneel</span></label><input id="ttKey" type="password" autocomplete="off" placeholder="sleutel van developer.tomtom.com"></div>
+      <div class="acts"><button class="btn small" type="button" id="ttTest">Sleutel testen</button></div><p class="note" id="ttMsg" role="status"></p>
+      <p class="note uitleg">Met een gratis TomTom-sleutel rekenen "Hoeveel laden?" en "Start navigatie" met de echte route en de actuele files, en schat TomTom hoeveel stroom de rit kost. Maak een account op developer.tomtom.com; bij je Dashboard staat een sleutel klaar (gratis tot een ruim aantal aanvragen per dag). De sleutel blijft alleen op deze telefoon.</p>
       <h3 class="ch">Microsoft 365: Outlook en OneDrive</h3>
       <div class="two" style="max-width:520px">
         <div class="f"><label for="msClient">Application (client) ID</label><input id="msClient" autocomplete="off" placeholder="xxxxxxxx-xxxx-…"></div>
@@ -2418,7 +2424,7 @@ function volgendLaadpunt(dest){const D=locOf(dest);if(!D)return null;const ids=l
   for(const id of ids){const p=plekBy(id);if(p&&hasLoc(p)&&!(dest.plekId===id))cand.push(plLoc(p))}
   for(const c of eigenLaadplekken())cand.push({naam:c.naam,lat:c.lat,lon:c.lon});
   let best=null;for(const c of cand){const k=kmBetween(dest,c);if(k&&(!best||k.km<best.km))best={l:c,km:k.km}}return best}
-function laadDoel(van,naar){const k1=kmBetween(van,naar);if(!k1)return null;const eff=recentEff(),r5=v=>Math.ceil(v/5)*5,laadbaar=kanLaden(naar);
+function laadDoel(van,naar,kmOver){const k1=kmOver!=null?{km:kmOver,why:'TomTom'}:kmBetween(van,naar);if(!k1)return null;const eff=recentEff(),r5=v=>Math.ceil(v/5)*5,laadbaar=kanLaden(naar);
   let doel=r5(k1.km/eff+RESERVE),nxt=null;
   if(!laadbaar){nxt=volgendLaadpunt(naar);if(nxt)doel=Math.max(doel,r5((k1.km+nxt.km)/eff+15))}
   return{km1:k1.km,why:k1.why,eff,laadbaar,nxt,doel,vol:num(maxr)||null}}
@@ -2445,10 +2451,10 @@ async function ldRekenen(){const q=$('#ldDest').value.trim(),res=$('#ldRes');if(
   if(!ldHier){res.innerHTML='<p class="note">Je locatie is onbekend. Zet locatie aan voor deze app, of voer eerst een stand in.</p>';return}
   let naar=null;const p=plekByNaam(q);if(p)naar=plLoc(p);else{res.innerHTML='<p class="note"><span class="spin"></span>Adres zoeken…</p>';try{const g=await pdok(q);if(g)naar={naam:q,lat:g.lat,lon:g.lon}}catch(e){}}
   if(!naar||!locOf(naar)&&!naar.plekId){res.innerHTML='<p class="note">Die plek kan ik niet vinden. Kies een opgeslagen plek of typ een volledig adres.</p>';return}
-  const r=laadDoel(ldHier,naar);if(!r){res.innerHTML='<p class="note">De afstand naar die plek is onbekend (geen positie).</p>';return}
-  const ok=ldRad!=null&&ldRad>=r.doel;
-  res.innerHTML=ok?`<div style="padding:12px 14px;border-radius:12px;background:var(--card)"><p style="margin:0 0 6px"><b>✓ Je hoeft niet te laden.</b> Je hebt ${fmt(ldRad)} km actieradius; voor ${esc(naar.naam)} is minimaal ${fmt(r.doel)} km nodig.</p><p class="note" style="margin:0">${r.laadbaar?`Naar ${esc(naar.naam)} is ongeveer ${fmt(r.km1)} km en daar kun je laden.`:r.nxt?`Naar ${esc(naar.naam)} is ongeveer ${fmt(r.km1)} km; daarna nog ${fmt(r.nxt.km)} km door naar ${esc(r.nxt.l.naam)} om te laden.`:`Naar ${esc(naar.naam)} is ongeveer ${fmt(r.km1)} km.`} Je houdt minimaal ${RESERVE} km over.</p></div>`
-    :`<div style="padding:12px 14px;border-radius:12px;background:var(--card)">${doelTekst(r,naar.naam)}${ldRad!=null?`<p class="note" style="margin:6px 0 0">Je hebt nu ${fmt(ldRad)} km, dus laad nog minimaal ${fmt(r.doel-ldRad)} km bij.</p>`:''}</div>`}
+  const tt=await ttRoute(ldHier,naar,ldRad);const r=laadDoel(ldHier,naar,tt&&tt.km);if(!r){res.innerHTML='<p class="note">De afstand naar die plek is onbekend (geen positie).</p>';return}if(tt&&tt.radKm!=null){const r5=v=>Math.ceil(v/5)*5;r.doel=Math.max(r.doel,r5(tt.radKm+RESERVE))}
+  const ok=ldRad!=null&&ldRad>=r.doel,ttL=tt?`<p class="note" style="margin:6px 0 0">${ttTekst(tt)}</p>`:'';
+  res.innerHTML=ok?`<div style="padding:12px 14px;border-radius:12px;background:var(--card)"><p style="margin:0 0 6px"><b>✓ Je hoeft niet te laden.</b> Je hebt ${fmt(ldRad)} km actieradius; voor ${esc(naar.naam)} is minimaal ${fmt(r.doel)} km nodig.</p><p class="note" style="margin:0">${r.laadbaar?`Naar ${esc(naar.naam)} is ongeveer ${fmt(r.km1)} km en daar kun je laden.`:r.nxt?`Naar ${esc(naar.naam)} is ongeveer ${fmt(r.km1)} km; daarna nog ${fmt(r.nxt.km)} km door naar ${esc(r.nxt.l.naam)} om te laden.`:`Naar ${esc(naar.naam)} is ongeveer ${fmt(r.km1)} km.`} Je houdt minimaal ${RESERVE} km over.</p>${ttL}</div>`
+    :`<div style="padding:12px 14px;border-radius:12px;background:var(--card)">${doelTekst(r,naar.naam)}${ldRad!=null?`<p class="note" style="margin:6px 0 0">Je hebt nu ${fmt(ldRad)} km, dus laad nog minimaal ${fmt(r.doel-ldRad)} km bij.</p>`:''}${ttL}</div>`}
 $('#ldBtn').addEventListener('click',async()=>{$('#ldOv').classList.add('on');$('#ldRes').innerHTML='';$('#ldDest').value='';$('#ldWaar').innerHTML='<span class="spin"></span>Locatie bepalen…';
   $('#ldList').innerHTML=(plekken||[]).map(p=>`<option value="${esc(p.naam)}">`).join('');
   const g=await ldGok();ldHier=g.hier;ldRad=g.last&&num(g.last.radius)!=null?num(g.last.radius):null;
@@ -2470,8 +2476,8 @@ $('#navBtn').addEventListener('click',async()=>{$('#navOv').classList.add('on');
   {const W=werkPlek(),T=thuisPlek();if(W)add(plLoc(W),'');if(T)add(plLoc(T),'')}
   navOpts=navOpts.slice(0,4);
   if(!navOpts.length){$('#navBody').innerHTML='<p class="note">Geen voorstel; kies hieronder waar je heen gaat.</p>';$('#navDest').focus();return}
-  const r0=g.hier&&laadDoel(g.hier,navOpts[0].l),rad=g.last&&num(g.last.radius);
-  navStop=null;let warn='';const inf=`<p class="note" style="margin:6px 0 0">${esc(navOpts[0].why||'')}${r0?` · ongeveer ${fmt(r0.km1)} km`:''}</p>`;
+  const rad=g.last&&num(g.last.radius),tt0=g.hier?await ttRoute(g.hier,navOpts[0].l,rad):null,r0=g.hier&&laadDoel(g.hier,navOpts[0].l,tt0&&tt0.km);if(r0&&tt0&&tt0.radKm!=null)r0.doel=Math.max(r0.doel,Math.ceil((tt0.radKm+RESERVE)/5)*5);
+  navStop=null;let warn='';const inf=`<p class="note" style="margin:6px 0 0">${esc(navOpts[0].why||'')}${tt0?` · ${fmt(tt0.km)} km, ${duur(tt0.min)}${tt0.file>=2?` (${tt0.file} min file)`:''}`:r0?` · ongeveer ${fmt(r0.km1)} km`:''}</p>`;
   if(r0&&rad!=null&&rad<r0.doel&&!kanLaden(g.hier)){
     $('#navBody').innerHTML=`<p class="note"><span class="spin"></span>Je actieradius (${fmt(rad)} km) is te krap voor ${esc(navOpts[0].l.naam)}; laadstop zoeken…</p>`;
     const v=await laadstopVoorstel(g.hier,navOpts[0].l,rad);const c=v&&v.lijst&&v.lijst[0];
@@ -2501,6 +2507,52 @@ async function laadGok(rec){try{
   else{const v=await laadstopVoorstel(rec.loc,dest,rad);html+=laadstopHtml(v);const c=v&&v.lijst&&v.lijst[0];if(c){const ld=laadDoel({naam:c.naam,lat:c.lat,lon:c.lon},dest);if(ld)html+=`<div style="margin-top:8px">Bij ${esc(c.naam)}: ${doelTekst(ld,dest.naam)}</div>`}}
   html+=`<p class="note" style="margin:10px 0 0">Ga je ergens anders heen? Gebruik dan "Hoeveel laden?" of "Start navigatie" op het hoofdscherm.</p>`;
   askDialog('Waarschijnlijk laden nodig',html,[{label:'Oké',primary:true}],true)}catch(e){}}
+
+/* ---------- RDW: APK en terugroepacties ---------- */
+const kentKaal=k=>String(k||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const rdwDatum=v=>{const m=/^(\d{4})(\d{2})(\d{2})/.exec(String(v||'').replace(/-/g,''));return m?`${m[1]}-${m[2]}-${m[3]}`:null};
+async function rdwHaal(force){const k=kentKaal(auto&&auto.kenteken);if(!k)return null;let c=null;try{c=JSON.parse(localStorage.getItem('km-rdw')||'null')}catch(e){}
+  if(!force&&c&&c.k===k&&c.dag===today())return c;
+  try{const v=(await (await fetch('https://opendata.rdw.nl/resource/m9d7-ebf2.json?kenteken='+k)).json())[0];if(!v)return{k,dag:today(),fout:'Kenteken niet gevonden bij de RDW.'};
+    let rc=[];try{const st=await (await fetch('https://opendata.rdw.nl/resource/t49b-isb7.json?kenteken='+k)).json();
+      for(const r of st||[]){const code=r.referentiecode_rdw;let det=null;if(code){try{det=(await (await fetch('https://opendata.rdw.nl/resource/af5r-44mf.json?referentiecode_rdw='+encodeURIComponent(code))).json())[0]}catch(e){}}
+        rc.push({code,status:r.status||r.code_status||'',open:!/afgehandeld|herstel.*uitgevoerd|^h$/i.test(String(r.status||r.code_status||'')),tekst:det&&(det.omschrijving_defect||det.materiele_omschrijving||det.omschrijving_gevolg||det.beschrijving_defect)||''})}}catch(e){}
+    const r={k,dag:today(),merk:v.merk||'',model:v.handelsbenaming||'',apk:rdwDatum(v.vervaldatum_apk||v.vervaldatum_apk_dt),toelating:rdwDatum(v.datum_eerste_toelating||v.datum_eerste_toelating_dt),
+      terugOpen:String(v.openstaande_terugroepactie_indicator||'').toLowerCase()==='ja',rc};
+    try{localStorage.setItem('km-rdw',JSON.stringify(r))}catch(e){}return r}
+  catch(e){return c&&c.k===k?c:null}}
+function rdwToon(r){const el=$('#rdwInfo'),m=$('#rdwMsg');if(!el)return;
+  if(!r){el.textContent=auto&&auto.kenteken?'Kon de RDW niet bereiken.':'Vul je kenteken in.';m.classList.add('hide');return}
+  if(r.fout){el.textContent=r.fout;m.classList.add('hide');return}
+  const dg=r.apk?Math.round((new Date(r.apk+'T12:00')-new Date(today()+'T12:00'))/864e5):null,open=r.terugOpen?r.rc.filter(x=>x.open):[];
+  el.innerHTML=`${esc([r.merk,r.model].filter(Boolean).join(' '))}${r.toelating?` · eerste toelating ${esc(fdate(r.toelating))}`:''}<br>APK geldig tot <b>${r.apk?esc(fdate(r.apk)):'onbekend'}</b>${dg!=null?(dg<0?' <b style="color:var(--warn)">(verlopen)</b>':dg<=30?` <b style="color:var(--warn)">(nog ${dg} dagen)</b>`:''):''}<br>`+
+    (r.terugOpen?`<b style="color:var(--warn)">Openstaande terugroepactie${open.length>1?'s':''}</b>${open.map(x=>`<br>• ${esc(x.code||'')}${x.tekst?': '+esc(x.tekst):''}`).join('')}<br><small>Neem contact op met de dealer of het wagenparkbeheer.</small>`:'Geen openstaande terugroepacties.')+
+    `<br><small>Bijgewerkt ${esc(fdate(r.dag))}</small>`;
+  const meld=[];if(dg!=null&&dg<=30)meld.push(dg<0?'De APK van je bus is verlopen!':`De APK van je bus verloopt over ${dg} dag${dg===1?'':'en'} (${fdate(r.apk)}).`);
+  if(r.terugOpen)meld.push('Er loopt een terugroepactie voor je bus: zie Instellingen → Auto.');
+  if(meld.length){m.textContent='⚠ '+meld.join(' ');m.classList.remove('hide')}else m.classList.add('hide')}
+async function rdwCheck(force){rdwToon(await rdwHaal(force))}
+$('#rdwVernieuw').addEventListener('click',async()=>{$('#rdwInfo').innerHTML='<span class="spin"></span>Ophalen…';await rdwCheck(true)});
+$('#aKent').addEventListener('change',()=>setTimeout(()=>rdwCheck(true),50));
+setTimeout(()=>rdwCheck(false),1500);
+
+/* ---------- TomTom: route met files en EV-verbruik ---------- */
+const ttCache={};
+async function ttRoute(A,B,rad){const key=LOCAL?localStorage.getItem('km-tomtom')||'':'';A=locOf(A);B=locOf(B);if(!key||!A||!B)return null;
+  const k=[A,B].map(c=>c.lat.toFixed(4)+','+c.lon.toFixed(4)).join(':');const hit=ttCache[k];if(hit&&Date.now()-hit.t<6e5)return hit.r;
+  const eff=recentEff(),c100=cap&&maxr?cap/(maxr*eff)*100:null,q={key,traffic:'true',travelMode:'car',routeType:'fastest',computeTravelTimeFor:'all'};
+  if(c100){Object.assign(q,{vehicleEngineType:'electric',constantSpeedConsumptionInkWhPerHundredkm:[[30,c100*.75],[50,c100*.8],[80,c100*.95],[100,c100*1.1],[120,c100*1.3]].map(([v,c])=>v+','+c.toFixed(1)).join(':'),maxChargeInkWh:String(cap),currentChargeInkWh:String(rad!=null&&maxr?Math.max(.5,Math.min(cap,rad/maxr*cap)).toFixed(1):cap)})}
+  try{const j=await (await fetch(`https://api.tomtom.com/routing/1/calculateRoute/${A.lat},${A.lon}:${B.lat},${B.lon}/json?`+new URLSearchParams(q))).json(),sm=j&&j.routes&&j.routes[0]&&j.routes[0].summary;if(!sm)return null;
+    const kwh=sm.batteryConsumptionInkWh,r={km:Math.round(sm.lengthInMeters/1000),min:Math.round(sm.travelTimeInSeconds/60),file:Math.round((sm.trafficDelayInSeconds||0)/60),kwh,radKm:kwh!=null&&cap&&maxr?Math.round(kwh/cap*maxr):null};
+    ttCache[k]={t:Date.now(),r};return r}catch(e){return null}}
+const duur=m=>m>=60?`${Math.floor(m/60)} u ${pad(m%60)}`:`${m} min`;
+const ttTekst=t=>t?`Volgens TomTom: ${fmt(t.km)} km, ${duur(t.min)}${t.file>=2?`, waarvan ${t.file} min file`:''}${t.radKm!=null?`; kost ongeveer ${fmt(t.radKm)} km actieradius`:''}.`:'';
+if(LOCAL){$('#ttKey').value=localStorage.getItem('km-tomtom')||'';$('#ttKey').addEventListener('change',()=>{localStorage.setItem('km-tomtom',$('#ttKey').value.trim());$('#ttMsg').textContent=''});
+  $('#ttTest').addEventListener('click',async()=>{const key=$('#ttKey').value.trim(),m=$('#ttMsg');localStorage.setItem('km-tomtom',key);if(!key){m.textContent='Vul eerst een sleutel in.';return}m.innerHTML='<span class="spin"></span>Testen…';
+    try{const r=await fetch(`https://api.tomtom.com/routing/1/calculateRoute/51.7955,4.8942:51.9107,5.0225/json?key=${encodeURIComponent(key)}&traffic=true`);
+      if(r.status===401||r.status===403){m.textContent='De sleutel wordt niet geaccepteerd. Controleer of je hem helemaal hebt gekopieerd.';return}
+      const j=await r.json(),sm=j.routes&&j.routes[0]&&j.routes[0].summary;m.textContent=sm?`De sleutel werkt. Testroute: ${fmt(sm.lengthInMeters/1000)} km, ${duur(Math.round(sm.travelTimeInSeconds/60))}.`:'Onverwacht antwoord van TomTom.'}
+    catch(e){m.textContent=navigator.onLine?'TomTom is niet bereikbaar. Probeer het later nog eens.':'Geen internet.'}})}
 async function laadCheck(rec){try{
   if(!rec||num(rec.radius)==null||rec.datum!==today())return;
   const last=[...entries].sort(cmp).pop();if(!last||last.id!==rec.id)return;
