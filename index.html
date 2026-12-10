@@ -23,6 +23,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1428);--ink:light-dark(#262626,#eceef3);--mut:light-dark(#5c5c5c,#a3abbd);--line:light-dark(#e0e0e0,#263252);--card:light-dark(#efefef,#141d33);--blue:light-dark(#173370,#7d9be0);--dh:#173370;--acc:#ed6600;--cold:#2eb0de;--err:light-dark(#b3261e,#ff8a80);--errbg:light-dark(#fdecea,#3a1715);--warn:light-dark(#8a4b00,#ffc27a);--warnbg:light-dark(#fff3e0,#3a2610);--ok:light-dark(#1d6b3a,#8fe0a8)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+body.noev .ev-only{display:none!important}
 .note,.sheet p{overflow-wrap:anywhere}
 .prog{height:10px;border-radius:6px;background:var(--line,#e3e6ee);overflow:hidden;margin:8px 0 4px}.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.375 Arial,"Liberation Sans",sans-serif;overflow-x:clip}
@@ -213,13 +214,13 @@ a.btn{text-decoration:none}
   <div class="stats">
     <div><b id="sMonth">0</b><small>km deze maand</small></div>
     <div><b id="sYear">0</b><small>km dit jaar</small></div>
-    <div><b id="sNu">–</b><small>km nu nog (geschat)</small></div>
+    <div class="ev-only"><b id="sNu">–</b><small>km nu nog (geschat)</small></div>
   </div>
   <div class="cta">
     <button class="btn big" id="startKm" type="button">Rit invoeren</button>
     <label class="btn ghost" for="cam">Foto van de teller</label>
     <button class="btn ghost" id="navBtn" type="button">Start navigatie</button>
-    <button class="btn ghost" id="ldBtn" type="button">Hoeveel laden?</button>
+    <button class="btn ghost ev-only" id="ldBtn" type="button">Hoeveel laden?</button>
   </div>
   <input id="cam" type="file" accept="image/*" class="hide">
   <p class="sdinfo hide" id="procMsg" role="status"></p>
@@ -228,7 +229,7 @@ a.btn{text-decoration:none}
 </div></header>
 
 <nav class="tabs" aria-label="Onderdelen"><div class="wrap tabin">
-  <a href="#overzicht">Overzicht</a><a href="#ritten">Ritten</a><a href="#grafieken">Grafieken</a><a href="#rijstijl">Rijstijl</a><a href="#plekken">Plekken</a><a href="#logboek">Logboek</a><a href="#instellingen">Instellingen</a>
+  <a href="#overzicht">Overzicht</a><a href="#ritten">Ritten</a><a href="#grafieken">Grafieken</a><a href="#rijstijl" class="ev-only">Rijstijl</a><a href="#plekken">Plekken</a><a href="#logboek">Logboek</a><a href="#instellingen">Instellingen</a>
 </div></nav>
 <main class="wrap">
  <div data-tab="overzicht">
@@ -278,7 +279,7 @@ a.btn{text-decoration:none}
  <div data-tab="grafieken" hidden>
   <section>
     <h2>Grafieken</h2>
-    <div class="gnav" role="tablist" aria-label="Soort grafieken"><button type="button" data-gcat="km" aria-selected="true">Kilometers</button><button type="button" data-gcat="verbruik" aria-selected="false">Verbruik</button><button type="button" data-gcat="accu" aria-selected="false">Accu &amp; laden</button></div>
+    <div class="gnav" role="tablist" aria-label="Soort grafieken"><button type="button" data-gcat="km" aria-selected="true">Kilometers</button><button type="button" class="ev-only" data-gcat="verbruik" aria-selected="false">Verbruik</button><button type="button" class="ev-only" data-gcat="accu" aria-selected="false">Accu &amp; laden</button></div>
    <div data-gc="km">
     <div class="gcard" id="c_g1">
       <div class="gh"><div><h3>Kilometers per maand</h3><p class="gsub">Zakelijk, woon-werk en privé (SLA)</p></div><div class="kpi" id="k_g1"></div></div>
@@ -418,7 +419,7 @@ a.btn{text-decoration:none}
  <div data-tab="plekken" hidden>
   <section>
       <h2>Plekken</h2>
-      <div class="gnav" role="tablist" aria-label="Plekken of ritten"><button type="button" data-ptab="plek" aria-selected="true">Plekken</button><button type="button" data-ptab="rit" aria-selected="false">Ritten</button><button type="button" data-ptab="paal" aria-selected="false">Laadpalen</button></div>
+      <div class="gnav" role="tablist" aria-label="Plekken of ritten"><button type="button" data-ptab="plek" aria-selected="true">Plekken</button><button type="button" data-ptab="rit" aria-selected="false">Ritten</button><button type="button" class="ev-only" data-ptab="paal" aria-selected="false">Laadpalen</button></div>
      <div data-pt="paal" hidden>
       <p class="note uitleg" style="margin-top:0">Waar je laadde, hoe vaak, en wat het kostte. Een laadmoment komt hier als je bij een rit "Geladen" aanvinkt; vul je de laadpaal, de kosten en het aantal kWh in, dan rekent de app de prijs per kWh uit. Laadstops die alleen in de route staan (bijvoorbeeld uit de aangevulde ritten) tellen mee zonder kosten.</p>
       <div class="kpi" id="lpSum" style="text-align:left;margin:0 0 6px"></div>
@@ -467,6 +468,7 @@ a.btn{text-decoration:none}
         <div class="f"><label for="aKent">Kenteken</label><input id="aKent" autocomplete="off" placeholder="bijv. AB-123-C" style="text-transform:uppercase"></div>
         <div class="f"><label for="aMerk">Merk</label><input id="aMerk" autocomplete="off" placeholder="bijv. Kia"></div>
       </div>
+      <div class="f" style="max-width:320px"><label for="aAandr">Soort auto</label><select id="aAandr"><option value="ev">Elektrisch</option><option value="brandstof">Benzine, diesel of hybride</option></select></div>
       <div class="f" style="max-width:520px"><label for="aType">Type</label><input id="aType" autocomplete="off" placeholder="bijv. e-Niro 64 kWh"></div>
       <div class="two" style="max-width:520px">
         <div class="f"><label for="aNaam">Je naam</label><input id="aNaam" autocomplete="off" placeholder="bijv. Jan"></div>
@@ -475,20 +477,20 @@ a.btn{text-decoration:none}
       <p class="note uitleg" style="margin-top:-4px">Staat bovenaan in de app, op de kilometerbon in Excel (en in de bestandsnaam) en in het maandoverzicht.</p>
       <div id="rdwBox" style="max-width:520px;margin:4px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px"><b>Gegevens van de RDW</b><div id="rdwInfo" class="note" style="margin:4px 0 6px">Vul je kenteken in.</div><button class="btn small" type="button" id="rdwVernieuw">Opnieuw ophalen</button></div>
       <h3 class="ch">Controles en accu</h3>
-      <div class="f" style="max-width:320px">
+      <div class="f ev-only" style="max-width:320px">
         <label for="fab">Actieradius fabriek, bij volle accu (km)</label>
         <input id="fab" type="number" inputmode="numeric" min="50" step="1" value="280">
       </div>
-      <div class="f" style="max-width:320px">
+      <div class="f ev-only" style="max-width:320px">
         <label for="maxr">Huidige maximale actieradius, bij volle accu (km)</label>
         <input id="maxr" type="number" inputmode="numeric" min="50" step="1" value="244">
         <p class="note uitleg" style="margin:0">Pas dit aan als de auto na volladen structureel een ander maximum aangeeft. De app doet zelf een voorstel als dat zo lijkt.</p>
       </div>
-      <div class="f" style="max-width:320px">
+      <div class="f ev-only" style="max-width:320px">
         <label for="cap">Bruikbare accucapaciteit (kWh) <span class="opt">voor verbruik in kWh/100 km</span></label>
         <input id="cap" type="number" inputmode="decimal" min="10" step="0.1" placeholder="bijv. 77">
       </div>
-      <div class="f" style="max-width:320px">
+      <div class="f ev-only" style="max-width:320px">
         <label for="ladg">Vraag of je hebt geladen als de vorige rit eindigde onder … km actieradius</label>
         <input id="ladg" type="number" inputmode="numeric" min="0" step="5" value="50">
       </div>
@@ -516,10 +518,12 @@ a.btn{text-decoration:none}
       <div class="f" style="max-width:520px"><label for="apiKey">Anthropic API-sleutel <span class="opt">optioneel</span></label><input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…"></div>
       <div class="acts"><button class="btn small" type="button" id="apiTest">Sleutel testen</button></div><p class="note" id="apiMsg"></p>
       <p class="note uitleg">Met een eigen sleutel leest de app de kilometerstand, actieradius en temperatuur van een foto. Je betaalt per foto een fractie van een cent aan Anthropic. Maak een sleutel op console.anthropic.com. De sleutel blijft alleen op deze telefoon en staat niet in de back-up.</p>
+<div class="ev-only">
       <h3 class="ch">Laadstops</h3>
       <div class="f" style="max-width:520px"><label for="ocmKey">Open Charge Map-sleutel <span class="opt">optioneel</span></label><input id="ocmKey" type="password" autocomplete="off" placeholder="xxxxxxxx-xxxx-…"></div>
       <div class="acts"><button class="btn small" type="button" id="ocmTest">Sleutel testen</button></div><p class="note" id="ocmMsg" role="status"></p>
       <p class="note uitleg">Is je actieradius te laag voor een afspraak in je agenda, dan stelt de app een laadstop voor. Eerst plekken waar je eerder laadde, daarna snelladers langs de route, gekozen op beoordelingen en meldingen van andere rijders. Voor die snelladers is een gratis sleutel van openchargemap.org nodig (account maken, dan My Profile → My Apps → Register an application). De sleutel blijft alleen op deze telefoon.</p>
+</div>
       <h3 class="ch">Microsoft 365: Outlook en OneDrive</h3>
       <div class="two" style="max-width:520px">
         <div class="f"><label for="msClient">Application (client) ID</label><input id="msClient" autocomplete="off" placeholder="xxxxxxxx-xxxx-…"></div>
@@ -568,9 +572,11 @@ a.btn{text-decoration:none}
   <div class="f"><label for="wNaam">Je naam</label><input id="wNaam" autocomplete="name"></div>
   <div class="f"><label for="wKent">Kenteken van je auto</label><input id="wKent" autocomplete="off" placeholder="bijv. AB-123-C" style="text-transform:uppercase"><small class="note" id="wRdw" style="display:block;margin-top:4px"></small></div>
   <div class="two"><div class="f"><label for="wMerk">Merk</label><input id="wMerk" autocomplete="off"></div><div class="f"><label for="wType">Type</label><input id="wType" autocomplete="off"></div></div>
+  <fieldset class="f" style="border:0;padding:0;margin:0 0 12px"><legend style="font-weight:600;margin-bottom:6px">Soort auto</legend>
+    <label class="chk" style="display:inline-flex;margin-right:16px"><input type="radio" name="wAandr" value="ev" checked> Elektrisch</label><label class="chk" style="display:inline-flex"><input type="radio" name="wAandr" value="brandstof"> Benzine, diesel of hybride</label></fieldset>
   <div class="f"><label for="wThuis">Je thuisadres <span class="opt">voor de plek Thuis</span></label><input id="wThuis" autocomplete="street-address" placeholder="straat, huisnummer, plaats"></div>
-  <div class="two"><div class="f"><label for="wCap">Accucapaciteit (kWh)</label><input id="wCap" inputmode="decimal" placeholder="bijv. 75"></div><div class="f"><label for="wMaxr">Actieradius bij volle accu (km)</label><input id="wMaxr" inputmode="numeric" placeholder="bijv. 280"></div></div>
-  <p class="note" style="margin:-4px 0 10px">Weet je het niet precies? Neem wat het display laat zien met een volle accu op een gewone dag. De app leert daarna zelf bij.</p>
+  <div class="two wev"><div class="f"><label for="wCap">Accucapaciteit (kWh)</label><input id="wCap" inputmode="decimal" placeholder="bijv. 75"></div><div class="f"><label for="wMaxr">Actieradius bij volle accu (km)</label><input id="wMaxr" inputmode="numeric" placeholder="bijv. 280"></div></div>
+  <p class="note wev" style="margin:-4px 0 10px">Weet je het niet precies? Neem wat het display laat zien met een volle accu op een gewone dag. De app leert daarna zelf bij.</p>
   <label class="chk"><input type="checkbox" id="wSla"> Ik heb SLA-dienst en mag de auto dan privé gebruiken</label>
   <div class="acts2" style="margin-top:12px"><button class="btn" type="button" id="welLater">Later</button><div class="r"><button class="btn pri" type="button" id="welOk">Beginnen</button></div></div></div></div>
 <div class="ov" id="navOv" role="dialog" aria-modal="true" aria-labelledby="navT" style="z-index:10"><div class="sheet" style="max-width:520px"><h3 id="navT">Navigeren</h3>
@@ -598,7 +604,7 @@ a.btn{text-decoration:none}
       <div class="stepper"><button type="button" class="btn step" data-step="-1" aria-label="1 km minder">−</button><input id="fStand" class="bigin" inputmode="numeric" autocomplete="off" placeholder="bijv. 48213"><button type="button" class="btn step" data-step="1" aria-label="1 km meer">+</button></div>
       <p class="note uitleg dyn" id="standHint" style="margin:2px 0 0"></p></div>
     <input id="fAccu" type="hidden">
-    <div class="f"><label for="fRad">Actieradius nu (km)</label>
+    <div class="f ev-only"><label for="fRad">Actieradius nu (km)</label>
       <div class="stepper"><button type="button" class="btn step" data-step="-1" data-for="fRad" aria-label="1 km minder actieradius">−</button><input id="fRad" class="bigin" inputmode="numeric" autocomplete="off" placeholder="bijv. 205"><button type="button" class="btn step" data-step="1" data-for="fRad" aria-label="1 km meer actieradius">+</button></div>
       <p class="note uitleg dyn" id="radHint" style="margin:2px 0 0"></p></div>
     <div id="sdSlot"></div>
@@ -607,13 +613,13 @@ a.btn{text-decoration:none}
       <div class="f"><label for="fDate">Datum</label><input id="fDate" type="date"></div>
       <div class="f"><label for="fTijd">Tijd</label><input id="fTijd" type="time"></div>
     </div>
-    <div class="f" style="max-width:260px"><label for="fStartRad">Actieradius bij vertrek (km)</label><input id="fStartRad" inputmode="numeric" autocomplete="off" placeholder="km"></div>
+    <div class="f ev-only" style="max-width:260px"><label for="fStartRad">Actieradius bij vertrek (km)</label><input id="fStartRad" inputmode="numeric" autocomplete="off" placeholder="km"></div>
     <div class="two">
-      <div class="f"><label for="fTemp">Buitentemp. (°C) <span class="opt" id="tempSrc"></span></label><input id="fTemp" inputmode="text" autocomplete="off" placeholder="bijv. 6"></div>
+      <div class="f ev-only"><label for="fTemp">Buitentemp. (°C) <span class="opt" id="tempSrc"></span></label><input id="fTemp" inputmode="text" autocomplete="off" placeholder="bijv. 6"></div>
       <div class="f"><label for="fWeg">Vooral gereden op</label><select id="fWeg"><option value="">Onbekend</option><option>Snelweg</option><option>Buitenweg</option><option>Stad</option><option>Gemengd</option></select><small class="note" id="wegHint" style="display:block;margin-top:4px"></small></div>
     </div>
-    <label class="chk"><input type="checkbox" id="fLaden"> Geladen <span class="opt">(voor of tijdens deze rit)</span></label>
-    <div id="laadBox" class="hide" style="margin:4px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px">
+    <label class="chk ev-only"><input type="checkbox" id="fLaden"> Geladen <span class="opt">(voor of tijdens deze rit)</span></label>
+    <div id="laadBox" class="hide ev-only" style="margin:4px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px">
       <div class="two">
         <div class="f"><label for="fKost">Laadkosten (€)</label><input id="fKost" inputmode="decimal" autocomplete="off" placeholder="bijv. 18,40"></div>
         <div class="f"><label for="fKwh">Geladen (kWh) <span class="opt">optioneel</span></label><input id="fKwh" inputmode="decimal" autocomplete="off" placeholder="bijv. 32"></div>
@@ -633,7 +639,7 @@ a.btn{text-decoration:none}
     </details>
     <div class="f hide" id="redenBox"><label for="fReden">Reden van wijziging <span class="opt">(verplicht als je stand, datum, tijd, actieradius, accu of laden wijzigt)</span></label><input id="fReden" autocomplete="off" placeholder="bijv. stand verkeerd gelezen van foto"><p class="note" id="corrHist" style="margin:0"></p></div>
     </div>
-    <div id="stilQ"></div>
+    <div id="stilQ" class="ev-only"></div>
     <div id="tusQ"></div>
     <div class="iss" id="iss" aria-live="polite"></div>
     <div class="acts2">
@@ -1819,7 +1825,7 @@ function expectedRad(d){
   const es=estimate(lastS),eff=es.eff&&es.eff>.3&&es.eff<1.6?es.eff:1;
   return{start,km,eff,eigen:!!es.eff,end:Math.max(0,Math.round(start-km/eff))};
 }
-function prefillRad(){
+function prefillRad(){if(!isEV())return;
   const d=draft;if(!d||d.id)return;const f=$('#fRad'),isAuto=!f.value||(d.radAutoVal!=null&&f.value===String(d.radAutoVal));
   const er=d.laden?null:expectedRad(d);d.verwachtRad=er;
   if(er&&isAuto){f.value=String(er.end);d.radAutoVal=er.end}
@@ -1887,7 +1893,7 @@ function typicalKm(a,b,excl,min=2){
 const autoTxt=()=>[[auto.merk,auto.type].filter(Boolean).join(' '),auto.kenteken?'kenteken '+auto.kenteken:''].filter(Boolean).join(', ');
 function fillAuto(){$('#aKent').value=auto.kenteken||'';$('#aMerk').value=auto.merk||'';$('#aType').value=auto.type||'';$('#aNaam').value=auto.naam||'';$('#aBedr').value=auto.bedrijf||'';renderAutoLine()}
 function renderAutoLine(){const t=[[auto.merk,auto.type].filter(Boolean).join(' '),auto.kenteken].filter(Boolean).join(' · ');$('#sub').textContent=t||'Voer je rit in als je gestopt bent; de app controleert alles en houdt het bij.'}
-['#aKent','#aMerk','#aType','#aNaam','#aBedr'].forEach(id=>$(id).addEventListener('change',()=>{auto={kenteken:$('#aKent').value.trim().toUpperCase(),merk:$('#aMerk').value.trim(),type:$('#aType').value.trim(),naam:$('#aNaam').value.trim(),bedrijf:$('#aBedr').value.trim()};$('#aKent').value=auto.kenteken;renderAutoLine();renderMonth();savePrefs()}));
+['#aKent','#aMerk','#aType','#aNaam','#aBedr'].forEach(id=>$(id).addEventListener('change',()=>{auto={...auto,kenteken:$('#aKent').value.trim().toUpperCase(),merk:$('#aMerk').value.trim(),type:$('#aType').value.trim(),naam:$('#aNaam').value.trim(),bedrijf:$('#aBedr').value.trim()};$('#aKent').value=auto.kenteken;renderAutoLine();renderMonth();savePrefs()}));
 const filterActive=()=>!!(qF.txt||qF.maand||qF.plek||qF.sd||qF.ander||qF.corr||qF.meld||qF.laden);
 function passes(e,is,pr){
   if(qF.maand&&e.datum.slice(0,7)!==qF.maand)return false;
@@ -1965,7 +1971,7 @@ function renderEff(s){
     return (ladRow||'')+`<div class="seg"><span>${esc(fdate(e.datum))}${e.seg.temp!=null?'<br><small style="color:var(--mut)">'+esc(fmtT(e.seg.temp))+'C</small>':''}</span><span class="bar" title="${fmt(e.seg.km)} km gereden, ${fmt(e.seg.drop)} km actieradius gebruikt"><i class="${ef<.85?'lo':''}" style="width:${w.toFixed(1)}%"></i><s style="left:${(100/1.5).toFixed(1)}%"></s><em>${fmt(e.seg.km)} km / ${fmt(e.seg.drop)} km</em></span><span class="v">${Math.round(ef*100)}%</span></div>`}).join('')
     :'<div class="empty">Voer twee ritten in met de actieradius erbij (zonder te laden ertussen), dan zie je hier hoe efficiënt je rijdt.</div>';
 }
-function render(){try{renderXlCard()}catch(e){}try{applySla()}catch(e){}try{renderStilSum()}catch(e){}
+function render(){try{renderXlCard()}catch(e){}try{applySla()}catch(e){}try{applyEV()}catch(e){}try{renderStilSum()}catch(e){}
   const s=withDiffs(),last=s[s.length-1];lastS=s;renderEff(s);renderBat(s);renderStyle(s);renderSuggest(s);renderRemind(s);renderOnderhoud();renderMonth();renderSd();renderPlekList();renderTrips();try{renderPaalNote()}catch(e){}try{renderRoutes()}catch(e){}try{renderPalen()}catch(e){}try{renderRond()}catch(e){}fillXlPer();redrawFigs();renderCmpNote();
   const digits=last?String(Math.round(last.stand)).padStart(6,'0'):'000000';
   $('#odo').innerHTML=[...digits].map((c,i)=>`<span class="roll" style="animation-delay:${i*40}ms">${esc(c)}</span>`).join('')+'<span class="u">km</span>';
@@ -2200,7 +2206,7 @@ $('#fWeg').addEventListener('change',()=>{if(draft){draft.wegHand=true;$('#wegHi
 $('#fSd').addEventListener('change',updIssues);
 $('#fAnder').addEventListener('change',()=>{$('#anderBox').classList.toggle('hide',!$('#fAnder').checked);if($('#fAnder').checked)$('#fBest').focus();updIssues()});
 $('#fBest').addEventListener('input',updIssues);
-function autoLaden(){
+function autoLaden(){if(!isEV())return;
   if(!draft||draft.ladenHand)return;syncDraft();
   const pr=prevOf(draft,entries.filter(x=>!x.geschat));if(!pr)return;
   const rr=draft.radius,p0=num(draft.startRadius)!=null?num(draft.startRadius):num(pr.radius),ea=draft.accu,pa=num(pr.accu);
@@ -2544,6 +2550,15 @@ $('#aKent').addEventListener('change',()=>setTimeout(()=>rdwCheck(true),50));
 setTimeout(()=>rdwCheck(false),1500);
 
 
+
+/* ---------- elektrisch of niet ---------- */
+const isEV=()=>!(auto&&auto.aandrijving==='brandstof');
+function applyEV(){const ev=isEV();document.body.classList.toggle('noev',!ev);const s=$('#aAandr');if(s)s.value=ev?'ev':'brandstof';
+  if(!ev){const a=document.querySelector('[data-gcat][aria-selected="true"]');if(a&&a.dataset.gcat!=='km'){const k=document.querySelector('[data-gcat="km"]');if(k)k.click()}
+    if(ptab==='paal'){const b=document.querySelector('[data-ptab="plek"]');if(b)b.click()}if(location.hash==='#rijstijl')location.hash='#overzicht'}}
+$('#aAandr').addEventListener('change',async()=>{auto={...auto,aandrijving:$('#aAandr').value};await savePrefs();applyEV();render()});
+const welEV=()=>{const v=document.querySelector('input[name="wAandr"]:checked');const ev=!v||v.value==='ev';document.querySelectorAll('#welOv .wev').forEach(x=>x.style.display=ev?'':'none')};
+document.querySelectorAll('input[name="wAandr"]').forEach(r=>r.addEventListener('change',welEV));
 /* ---------- meerdere gebruikers: SLA-instelling en welkom ---------- */
 function slaOn(){const v=localStorage.getItem('km-sla');if(v!=null)return v==='1';return sdPeriodes.length>0||entries.some(e=>e.sd)}
 function applySla(){const on=slaOn();$('#slaGebruik').checked=on;document.querySelectorAll('.sla-only,.sla-only2,#sdLab').forEach(x=>x.style.display=on?'':'none')}
@@ -2551,26 +2566,28 @@ $('#slaGebruik').addEventListener('change',()=>{localStorage.setItem('km-sla',$(
 async function rdwVoertuig(k){k=kentKaal(k);if(k.length<6)return null;try{const v=(await (await fetch('https://opendata.rdw.nl/resource/m9d7-ebf2.json?kenteken='+k)).json())[0];if(!v)return{fout:true};
   let b=null;try{b=(await (await fetch('https://opendata.rdw.nl/resource/8ys7-d773.json?kenteken='+k)).json()).find(x=>/elektr/i.test(x.brandstof_omschrijving||''))||null}catch(e){}
   const wltp=b&&+(b.actie_radius_enkel_elektrisch_wltp||b.actie_radius_wltp||0)||null,wh=b&&+(b.elektrisch_verbruik_enkel_elektrisch_wltp||0)||null;
-  return{merk:v.merk||'',type:v.handelsbenaming||'',wltp,cap:wltp&&wh?Math.round(wltp*wh/1000):null}}catch(e){return null}}
+  let ev=null;try{if(!b){const bb=await (await fetch('https://opendata.rdw.nl/resource/8ys7-d773.json?kenteken='+k)).json();ev=(bb||[]).length?false:null}else ev=true}catch(e){}
+  return{merk:v.merk||'',type:v.handelsbenaming||'',wltp,cap:wltp&&wh?Math.round(wltp*wh/1000):null,ev}}catch(e){return null}}
 const cap1=w=>w?w.charAt(0)+w.slice(1).toLowerCase():'';
 let welTimer=null;
 $('#wKent').addEventListener('input',()=>{clearTimeout(welTimer);welTimer=setTimeout(async()=>{const k=$('#wKent').value;if(kentKaal(k).length<6){$('#wRdw').textContent='';return}$('#wRdw').innerHTML='<span class="spin"></span>Opzoeken bij de RDW…';
   const r=await rdwVoertuig(k);if(!r){$('#wRdw').textContent='De RDW is niet bereikbaar; vul merk en type zelf in.';return}if(r.fout){$('#wRdw').textContent='Dit kenteken staat niet bij de RDW.';return}
+  if(r.ev!=null){const x=document.querySelector(`input[name="wAandr"][value="${r.ev?'ev':'brandstof'}"]`);if(x){x.checked=true;welEV()}}
   if(!$('#wMerk').value)$('#wMerk').value=cap1(r.merk);if(!$('#wType').value)$('#wType').value=cap1(r.type);
   if(r.wltp&&!$('#wMaxr').value)$('#wMaxr').value=String(Math.round(r.wltp*.85));if(r.cap&&!$('#wCap').value)$('#wCap').value=String(r.cap);
   $('#wRdw').textContent=`Gevonden: ${cap1(r.merk)} ${cap1(r.type)}${r.wltp?` · officiële actieradius ${r.wltp} km (WLTP); ingevuld is ${Math.round(r.wltp*.85)} km, wat je in de praktijk ongeveer haalt`:''}.`},600)});
 function welkomNodig(){return LOCAL&&!entries.length&&!(auto&&auto.kenteken)&&localStorage.getItem('km-welkom')!=='1'}
-function welkomOpen(){$('#wNaam').value=auto.naam||'';$('#wKent').value=auto.kenteken||'';$('#wMerk').value=auto.merk||'';$('#wType').value=auto.type||'';const T=plekBy('thuis');$('#wThuis').value=T&&T.adres||'';$('#wCap').value=cap||'';$('#wMaxr').value=maxr||'';$('#wSla').checked=slaOn();$('#welOv').classList.add('on')}
+function welkomOpen(){{const x=document.querySelector(`input[name="wAandr"][value="${isEV()?'ev':'brandstof'}"]`);if(x)x.checked=true;welEV()}$('#wNaam').value=auto.naam||'';$('#wKent').value=auto.kenteken||'';$('#wMerk').value=auto.merk||'';$('#wType').value=auto.type||'';const T=plekBy('thuis');$('#wThuis').value=T&&T.adres||'';$('#wCap').value=cap||'';$('#wMaxr').value=maxr||'';$('#wSla').checked=slaOn();$('#welOv').classList.add('on')}
 $('#welLater').addEventListener('click',()=>{localStorage.setItem('km-welkom','1');$('#welOv').classList.remove('on')});
 $('#welOk').addEventListener('click',async()=>{const n=v=>{const x=parseFloat(String(v).replace(',','.'));return isNaN(x)?null:x};
-  auto={...auto,naam:$('#wNaam').value.trim(),kenteken:$('#wKent').value.trim().toUpperCase(),merk:$('#wMerk').value.trim(),type:$('#wType').value.trim()};
+  const wa=document.querySelector('input[name="wAandr"]:checked');auto={...auto,naam:$('#wNaam').value.trim(),kenteken:$('#wKent').value.trim().toUpperCase(),merk:$('#wMerk').value.trim(),type:$('#wType').value.trim(),aandrijving:wa&&wa.value==='brandstof'?'brandstof':'ev'};
   const T=plekBy('thuis'),adr=$('#wThuis').value.trim();if(T&&adr&&adr!==T.adres){T.adres=adr;T.lat=null;T.lon=null;T.bron=null}
   const c=n($('#wCap').value),m=n($('#wMaxr').value);if(c){cap=c;$('#cap').value=c}if(m){maxr=m;fab=m;$('#maxr').value=m;$('#fab').value=m}
   localStorage.setItem('km-sla',$('#wSla').checked?'1':'0');localStorage.setItem('km-welkom','1');
-  await savePrefs();fillAuto();applySla();$('#welOv').classList.remove('on');try{geoPlekken()}catch(e){}try{renderPlekList()}catch(e){}setTimeout(()=>rdwCheck(true),300);render()});
+  await savePrefs();fillAuto();applySla();applyEV();$('#welOv').classList.remove('on');try{geoPlekken()}catch(e){}try{renderPlekList()}catch(e){}setTimeout(()=>rdwCheck(true),300);render()});
 setTimeout(()=>{applySla();if(welkomNodig())welkomOpen()},1200);
 async function laadCheck(rec){try{
-  if(!rec||num(rec.radius)==null||rec.datum!==today())return;
+  if(!isEV())return;if(!rec||num(rec.radius)==null||rec.datum!==today())return;
   const last=[...entries].sort(cmp).pop();if(!last||last.id!==rec.id)return;
   if(!mcpNs){if(new Date().getHours()<15)await laadGok(rec);return}
   const nu=new Date(),avond=nu.getHours()>=15,dag=avond?nextDay(rec.datum):rec.datum,nuT=pad(nu.getHours())+':'+pad(nu.getMinutes());

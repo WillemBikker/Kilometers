@@ -1,5 +1,5 @@
 /* Service worker: app offline beschikbaar maken en foto's uit IndexedDB tonen. */
-const VERSIE = 'km-20261210180258';
+const VERSIE = 'km-20261210182925';
 const BESTANDEN = [
   './', './index.html', './local.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png',
