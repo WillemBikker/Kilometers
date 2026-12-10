@@ -1281,8 +1281,18 @@ async function gpsNear(d){let c=null;
   function upd(d){if(draft===d&&d.plekStap==='kies'){const b=$('#gpsBox');if(b)b.innerHTML=gpsHtml(d);const L=document.querySelectorAll('#plekQ .pqlist:not(#pqRes) .pqrow[data-pq=kiesplek]');if(d.gps&&d.gps.n)L.forEach(x=>{if(x.dataset.id===d.gps.n.p.id&&!x.closest('.gpsc'))x.remove()})}}
 }
 /* leer de exacte positie van een plek als je hem kiest terwijl je GPS dichtbij is */
-function leerPos(d,p){if(!LOCAL||!d.gps||!d.gps.c||d.missing||!p||p.bron==='foto')return;const c=d.gps.c;if(c.acc&&c.acc>100)return;
-  if(!hasLoc(p)||hav(c,p)*1000<3000){p.lat=c.lat;p.lon=c.lon;p.bron='foto';savePrefs()}}
+function leerPos(d,p){d.posVoorstel=null;if(!LOCAL||!d.gps||!d.gps.c||d.missing||!p)return;const c=d.gps.c;if(c.acc&&c.acc>100)return;
+  const eerder=(p.fixes||[]).slice();p.fixes=[...eerder,{lat:+c.lat.toFixed(5),lon:+c.lon.toFixed(5),t:Date.now()}].slice(-6);
+  if(!hasLoc(p)){p.lat=c.lat;p.lon=c.lon;p.bron='foto';savePrefs();return}
+  const dist=hav(c,p);
+  if(p.bron!=='foto'&&dist<3){p.lat=c.lat;p.lon=c.lon;p.bron='foto';savePrefs();return}
+  savePrefs();if(dist<.25||p.vast)return;
+  const mee=eerder.filter(f=>hav(f,c)<=.2);if(dist>=1.5&&!mee.length)return;
+  const pts=[c,...mee],lat=pts.reduce((a,q)=>a+q.lat,0)/pts.length,lon=pts.reduce((a,q)=>a+q.lon,0)/pts.length;
+  d.posVoorstel={plekId:p.id,lat:+lat.toFixed(5),lon:+lon.toFixed(5),dist,mee:mee.length}}
+function posVraag(v,klaar){const p=plekBy(v.plekId);if(!p){klaar();return}
+  askDialog('Positie aanpassen?',`<p style="margin:0 0 8px">Je staat nu <b>${fdist(v.dist*1000)}</b> van de plek waar <b>${esc(p.naam)}</b> op de kaart staat${v.mee?`, en ${v.mee===1?'de vorige keer':'de vorige '+v.mee+' keer'} stond je ook hier`:''}.</p><p class="note" style="margin:0">Staat ${esc(p.naam)} verkeerd op de kaart, dan verplaatst de app hem naar waar je nu staat. Dat verbetert de verwachte kilometers, de kaart en het laadadvies.</p>`,
+    [{label:'Niet nu',fn:klaar},{label:'Nooit voor deze plek',fn:()=>{p.vast=true;savePrefs();klaar()}},{label:'Aanpassen',primary:true,fn:()=>{p.lat=v.lat;p.lon=v.lon;p.bron='foto';p.uit='gps';savePrefs();try{renderPlekList()}catch(e){}klaar()}}],true)}
 function pqRow(p,vl,a){const k=vl&&!samePl(vl,plLoc(p))?kmBetween(vl,plLoc(p),null):null;
   return `<button class="pqrow" type="button" data-pq="kiesplek" data-id="${esc(p.id)}"><span><b>${esc(p.naam)}</b>${p.categorie?catTag(p.categorie):''}${a&&p.adres?`<small>${esc(p.adres)}</small>`:''}</span><em>${k?'±'+esc(fmt(k.km))+' km':''}</em></button>`}
 function voorstelPlekken(d,vl,skip){
@@ -1427,7 +1437,7 @@ function renderPlekList(){
   const el=$('#pList');if(!el)return;const L=plekken||[];let LP=null;try{LP=laadPlekIds()}catch(e){}
   const ord=c=>{const i=CATS.indexOf(c);return i<0?99:i};
   el.innerHTML=L.length?[...L].sort((a,b)=>ord(a.categorie)-ord(b.categorie)||a.naam.localeCompare(b.naam)).map(p=>{const n=entries.filter(e=>e.loc&&e.loc.plekId===p.id).length;
-    return `<div class="orow"><div><b>${esc(p.naam)}</b>${p.categorie?catTag(p.categorie):'<span class="tag" style="background:var(--warnbg);color:var(--warn)">kies categorie</span>'}<div class="meta">${esc(p.adres||'geen adres')}${p.bron==='foto'?(p.uit==='tijdlijn'?' · positie uit tijdlijn':' · exacte positie'):''}${LP&&LP.has(p.id)?' · ⚡ hier kun je laden':''}${n?' · '+n+' keer bezocht':''}${hasLoc(p)?` · <a href="https://www.google.com/maps?q=${p.lat},${p.lon}" target="_blank" rel="noopener">kaart</a>`:''}</div></div>
+    return `<div class="orow"><div><b>${esc(p.naam)}</b>${p.categorie?catTag(p.categorie):'<span class="tag" style="background:var(--warnbg);color:var(--warn)">kies categorie</span>'}<div class="meta">${esc(p.adres||'geen adres')}${p.bron==='foto'?(p.uit==='tijdlijn'?' · positie uit tijdlijn':' · exacte positie'):''}${p.vast?' · positie vastgezet':''}${LP&&LP.has(p.id)?' · ⚡ hier kun je laden':''}${n?' · '+n+' keer bezocht':''}${hasLoc(p)?` · <a href="https://www.google.com/maps?q=${p.lat},${p.lon}" target="_blank" rel="noopener">kaart</a>`:''}</div></div>
     <div class="acts"><button class="btn small" type="button" data-pl="edit" data-id="${esc(p.id)}">Bewerken</button><button class="btn small danger" type="button" data-pl="del" data-id="${esc(p.id)}">Verwijderen</button></div></div>`}).join('')
     :'<div class="empty">Nog geen plekken.</div>';
 }
@@ -2211,7 +2221,7 @@ $('#save').onclick=async()=>{
     {const o=d.id&&entries.find(x=>x.id===d.id),df=corrDiffs({...rec,id:d.id});rec.correcties=[...((o&&o.correcties)||[])];
       if(o&&df.length)rec.correcties.push({op:fdate(today())+' '+nowTime(),wijz:df,reden:d.reden||''})}
     if(d.geschat){const o=entries.find(x=>x.id===d.id);if(o&&o.stand===rec.stand&&o.datum===rec.datum){rec.geschat=true;rec.gat=d.gat}}
-    lastSoort=rec.soort;if(rec.weg)lastWeg=rec.weg;await store.put(rec);const wasMiss=d.missing&&d.missingB;closeSheet();if(wasMiss)setTimeout(()=>afterMissing(rec,d.missingB),200);else setTimeout(()=>laadCheck(rec),500);
+    lastSoort=rec.soort;if(rec.weg)lastWeg=rec.weg;await store.put(rec);const wasMiss=d.missing&&d.missingB;closeSheet();if(wasMiss)setTimeout(()=>afterMissing(rec,d.missingB),200);else if(d.posVoorstel&&rec.loc&&rec.loc.plekId===d.posVoorstel.plekId)setTimeout(()=>posVraag(d.posVoorstel,()=>setTimeout(()=>laadCheck(rec),300)),400);else setTimeout(()=>laadCheck(rec),500);
   }catch(e){b.disabled=false;b.textContent='Opslaan';flash('Opslaan lukte niet: '+(e.message||e.code))}
 };
 
