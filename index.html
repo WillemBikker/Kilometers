@@ -597,7 +597,7 @@ a.btn{text-decoration:none}
     <div class="f" style="max-width:260px"><label for="fStartRad">Actieradius bij vertrek (km)</label><input id="fStartRad" inputmode="numeric" autocomplete="off" placeholder="km"></div>
     <div class="two">
       <div class="f"><label for="fTemp">Buitentemp. (°C) <span class="opt" id="tempSrc"></span></label><input id="fTemp" inputmode="text" autocomplete="off" placeholder="bijv. 6"></div>
-      <div class="f"><label for="fWeg">Vooral gereden op</label><select id="fWeg"><option value="">Onbekend</option><option>Snelweg</option><option>Buitenweg</option><option>Stad</option><option>Gemengd</option></select></div>
+      <div class="f"><label for="fWeg">Vooral gereden op</label><select id="fWeg"><option value="">Onbekend</option><option>Snelweg</option><option>Buitenweg</option><option>Stad</option><option>Gemengd</option></select><small class="note" id="wegHint" style="display:block;margin-top:4px"></small></div>
     </div>
     <label class="chk"><input type="checkbox" id="fLaden"> Geladen <span class="opt">(voor of tijdens deze rit)</span></label>
     <div id="laadBox" class="hide" style="margin:4px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px">
@@ -1751,10 +1751,26 @@ function pairStats(a,b,excl){
   return{n,drop:dn?Math.round(drop/dn):null,weg};
 }
 function prefillWeg(){
-  const d=draft;if(!d||d.id||d.wegHand)return;const vl=vanLoc(d),f=$('#fWeg');
+  const d=draft;if(!d||d.id||d.wegHand)return;const vl=vanLoc(d),f=$('#fWeg'),h=$('#wegHint');
   const w=vl&&vl.plekId&&d.loc&&d.loc.plekId?pairStats(vl.plekId,d.loc.plekId).weg:'';
-  if(w){f.value=w;d.wegAuto=true}else if(d.wegAuto){f.value='';d.wegAuto=false}
-}
+  if(w){f.value=w;d.wegAuto=true;h.textContent='Zoals je deze rit eerder reed.';return}
+  const A=locOf(vl),B=locOf(d.loc);
+  if(!A||!B||hav(A,B)<.5){if(d.wegAuto){f.value='';d.wegAuto=false}h.textContent='';return}
+  routeWeg(A,B).then(r=>{if(draft!==d||d.wegHand||!r)return;const B2=locOf(d.loc);if(!B2||hav(B2,B)>.05)return;
+    f.value=r.weg;d.wegAuto=true;d.weg=r.weg;h.textContent=`Bepaald uit de meest voor de hand liggende route (${fmt(r.km)} km): ${r.pS}% snelweg, ${r.pB}% buitenweg, ${r.pT}% stad of dorp.`})}
+/* wegtype uit de snelste route (OSRM, OpenStreetMap) */
+async function routeWeg(A,B){
+  const k=[A,B].map(c=>c.lat.toFixed(3)+','+c.lon.toFixed(3)).sort().join('|');let C={};try{C=JSON.parse(localStorage.getItem('km-wegc')||'{}')}catch(e){}
+  if(C[k])return C[k];
+  try{const u=`https://router.project-osrm.org/route/v1/driving/${A.lon},${A.lat};${B.lon},${B.lat}?overview=false&steps=true`;
+    const j=await (await fetch(u)).json(),rt=j&&j.routes&&j.routes[0];if(!rt)return null;let sn=0,bu=0,st=0;
+    for(const lg of rt.legs)for(const sp of lg.steps){const m=sp.distance||0;if(!m)continue;const v=sp.duration>0?m/sp.duration*3.6:50,ref=String(sp.ref||'');
+      const mw=/(^|;\s*)[AE]\s?\d/.test(ref)||(sp.intersections||[]).some(i=>(i.classes||[]).includes('motorway'));
+      if(mw||v>=88)sn+=m;else if(v>=50||/(^|;\s*)[NB]\s?\d/.test(ref))bu+=m;else st+=m}
+    const t=sn+bu+st||1,pS=Math.round(sn/t*100),pB=Math.round(bu/t*100),pT=100-pS-pB;
+    const weg=pS>=60?'Snelweg':pB>=60?'Buitenweg':pT>=60?'Stad':'Gemengd';
+    const r={weg,pS,pB,pT,km:Math.round(rt.distance/1000)};C[k]=r;const ks=Object.keys(C);if(ks.length>300)delete C[ks[0]];try{localStorage.setItem('km-wegc',JSON.stringify(C))}catch(e){}return r}
+  catch(e){return null}}
 function expectedRad(d){
   const pr=prevByTime(d);if(!pr)return null;const start=num(d.startRadius)!=null?num(d.startRadius):num(pr.radius);if(start==null)return null;
   const km=d.stand&&d.stand>pr.stand?d.stand-pr.stand:(d.verwacht?d.verwacht.km:null);if(km==null)return null;
@@ -2138,7 +2154,7 @@ function kostSchat(){if(!draft)return;const kw=parseFloat($('#fKwh').value.repla
 $('#fKwh').addEventListener('input',()=>{if(draft){draft.kwhHand=true;draft.kwhGeschat=false}kostSchat()});$('#fPaal').addEventListener('input',()=>{if(draft)draft.paalAuto=false;kostSchat()});$('#fPaal').addEventListener('change',kostSchat);
 $('#fKost').addEventListener('input',()=>{if(draft){draft.laadKostGeschat=false;$('#kostNote').textContent='Laadde je op de zaak, laat de kosten dan leeg.'}});
 $('#fProj').addEventListener('input',()=>{if(draft){draft.projAutoVal=null;updIssues()}});
-$('#fWeg').addEventListener('change',()=>{if(draft){draft.wegHand=true;updIssues()}});
+$('#fWeg').addEventListener('change',()=>{if(draft){draft.wegHand=true;$('#wegHint').textContent='';updIssues()}});
 $('#fSd').addEventListener('change',updIssues);
 $('#fAnder').addEventListener('change',()=>{$('#anderBox').classList.toggle('hide',!$('#fAnder').checked);if($('#fAnder').checked)$('#fBest').focus();updIssues()});
 $('#fBest').addEventListener('input',updIssues);
