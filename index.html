@@ -1483,7 +1483,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-ptab]');
   if(ptab==='rit')renderRoutes();else if(ptab==='paal')renderPalen();else if(typeof renderMap==='function'&&LOCAL)setTimeout(renderMap,50)});
 function routeData(){const G={};
   for(const x of ritten(lastS)){if(x.gat)continue;const vn=x.vl&&(x.vl.plekId&&plekBy(x.vl.plekId)?plekBy(x.vl.plekId).naam:x.vl.naam)||'?',nn=x.e.loc&&(x.e.loc.plekId&&plekBy(x.e.loc.plekId)?plekBy(x.e.loc.plekId).naam:x.e.loc.naam)||'?',via=String(x.e.route||'').trim();
-    const k=vn+'\u0001'+nn+'\u0001'+via.toLowerCase(),g=G[k]=G[k]||{van:vn,naar:nn,via,km:[],laatst:'',geschat:0,soort:{}};
+    const k=vn+'\u0001'+nn+'\u0001'+via.toLowerCase(),g=G[k]=G[k]||{van:vn,naar:nn,via,km:[],laatst:'',geschat:0,soort:{},A:locOf(x.vl),B:locOf(x.e.loc)};
     g.km.push(x.km);if(x.e.datum>g.laatst)g.laatst=x.e.datum;if(x.e.kmGeschat)g.geschat++;g.soort[x.soort]=(g.soort[x.soort]||0)+1}
   return Object.values(G).map(g=>{const n=g.km.length,sum=g.km.reduce((a,b)=>a+b,0),so=Object.entries(g.soort).sort((a,b)=>b[1]-a[1])[0];
     return{...g,n,gem:Math.round(sum/n),min:Math.min(...g.km),max:Math.max(...g.km),tot:sum,hoofd:so?so[0]:''}})}
@@ -1503,14 +1503,22 @@ function renderPalen(){const el=$('#lpList');if(!el||ptab!=='paal')return;const 
     return `<div class="orow"><div><b>${esc(g.naam)}</b><span class="tag">${esc(g.soort==='zaak'?'zaak':g.soort)}</span><div class="meta">${g.n}× geladen · laatst ${esc(fdate(g.laatst))}${g.n>1?' · sinds '+esc(fdate(g.eerst)):''}${g.nKwh?` · gem. ${fmt(Math.round(g.kwh/g.nKwh))} kWh per keer`:''}${g.nEur&&g.nEur<g.n&&g.soort==='onderweg'?` · kosten van ${g.nEur} van de ${g.n} keer bekend`:''}</div></div>
       <div style="text-align:right;white-space:nowrap">${g.nEur?`<b style="font-size:18px">${eur(g.eur)}</b><small style="display:block;color:var(--mut)">${pk!=null?eur(pk)+'/kWh':'totaal'}</small>`:`<small style="color:var(--mut)">${g.soort==='onderweg'?'geen kosten<br>ingevuld':''}</small>`}</div></div>`}).join('')
     :'<div class="empty">Nog geen laadmomenten. Vink bij een rit "Geladen" aan.</div>'}
+function wegKey(A,B){return [A,B].map(c=>c.lat.toFixed(3)+','+c.lon.toFixed(3)).sort().join('|')}
+function wegCache(A,B){try{return JSON.parse(localStorage.getItem('km-wegc')||'{}')[wegKey(A,B)]||null}catch(e){return null}}
+const wegTxt=r=>r?`🛣 ${r.pS}% snelweg · ${r.pB}% buitenweg · ${r.pT}% stad <span style="opacity:.7">(snelste route ${fmt(r.km)} km)</span>`:'<span style="opacity:.6">wegtype wordt bepaald…</span>';
+let wegBezig=false;
+async function vulWegen(){if(wegBezig)return;wegBezig=true;try{
+  for(const el of [...document.querySelectorAll('#rtList .wegp')]){if(ptab!=='rit')break;const[a,b]=el.dataset.w.split(';').map(x=>{const[la,lo]=x.split(',').map(Number);return{lat:la,lon:lo}});
+    if(wegCache(a,b))continue;const r=await routeWeg(a,b);document.querySelectorAll(`#rtList .wegp[data-w="${el.dataset.w}"]`).forEach(x=>x.innerHTML=r?wegTxt(r):'');await new Promise(z=>setTimeout(z,350))}}
+  finally{wegBezig=false}}
 function renderRoutes(){const el=$('#rtList');if(!el||ptab!=='rit')return;const q=fold($('#rtZoek').value.trim()),so=$('#rtSort').value;
   let L=routeData();const totN=L.reduce((a,g)=>a+g.n,0);
   if(q)L=L.filter(g=>fold(g.van+' '+g.naar+' '+g.via).includes(q));
   L.sort(so==='km'?(a,b)=>b.gem-a.gem:so==='laatst'?(a,b)=>b.laatst.localeCompare(a.laatst):so==='az'?(a,b)=>(a.van+a.naar).localeCompare(b.van+b.naar):(a,b)=>b.n-a.n||b.tot-a.tot);
   $('#rtSum').innerHTML=`${fmt(L.length)}<small> routes · ${fmt(q?L.reduce((a,g)=>a+g.n,0):totN)} ritten</small>`;
   const tagS=t=>t?`<span class="tag">${esc(t==='Privé (SLA)'?'privé (sla)':t.toLowerCase())}</span>`:'';
-  el.innerHTML=L.length?L.map(g=>`<div class="orow"><div><b>${esc(g.van)} → ${esc(g.naar)}</b>${tagS(g.hoofd)}<div class="meta">${g.via?'via '+esc(g.via.replace(/^via\s+/i,''))+' · ':''}${g.n}× gereden${g.n>1&&g.min!==g.max?` · ${fmt(g.min)}–${fmt(g.max)} km`:''} · laatst ${esc(fdate(g.laatst))}${g.geschat?` · ${g.geschat===g.n?'km geschat':g.geschat+'× km geschat'}`:''}</div></div><div style="text-align:right;white-space:nowrap"><b style="font-size:20px">${fmt(g.gem)}</b><small style="display:block;color:var(--mut)">km${g.n>1?' gem.':''}</small></div></div>`).join('')
-    :`<div class="empty">${q?'Geen routes gevonden.':'Nog geen ritten.'}</div>`}
+  el.innerHTML=L.length?L.map(g=>`<div class="orow"><div><b>${esc(g.van)} → ${esc(g.naar)}</b>${tagS(g.hoofd)}<div class="meta">${g.via?'via '+esc(g.via.replace(/^via\s+/i,''))+' · ':''}${g.n}× gereden${g.n>1&&g.min!==g.max?` · ${fmt(g.min)}–${fmt(g.max)} km`:''} · laatst ${esc(fdate(g.laatst))}${g.geschat?` · ${g.geschat===g.n?'km geschat':g.geschat+'× km geschat'}`:''}</div>${g.A&&g.B&&hav(g.A,g.B)>=.5?`<div class="meta wegp" data-w="${[g.A,g.B].map(c=>c.lat+','+c.lon).join(';')}">${wegTxt(wegCache(g.A,g.B))}</div>`:''}</div><div style="text-align:right;white-space:nowrap"><b style="font-size:20px">${fmt(g.gem)}</b><small style="display:block;color:var(--mut)">km${g.n>1?' gem.':''}</small></div></div>`).join('')
+    :`<div class="empty">${q?'Geen routes gevonden.':'Nog geen ritten.'}</div>`;vulWegen()}
 $('#rtZoek').addEventListener('input',renderRoutes);$('#rtSort').addEventListener('change',renderRoutes);
 function pReset(){pEdit=null;$('#pForm').reset();$('#pFormT').textContent='Plek toevoegen';$('#pSave').textContent='Toevoegen';$('#pCancel').classList.add('hide')}
 $('#pCancel').onclick=()=>{pReset();$('#pMsg').textContent=''};
