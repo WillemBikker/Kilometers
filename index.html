@@ -459,8 +459,9 @@ a.btn{text-decoration:none}
   <section>
       <h2>Instellingen</h2>
       <h3 class="ch" style="margin-top:0">SLA-dienst</h3>
-      <div class="acts"><button class="btn" id="sdBtn" type="button" aria-pressed="false">SLA-dienst: uit</button></div>
-      <p class="note hide" id="sdInfo"></p>
+      <label class="chk"><input type="checkbox" id="slaGebruik"> Ik heb SLA-dienst <span class="opt">(privé rijden met de bus tijdens dienst)</span></label>
+      <div class="acts sla-only"><button class="btn" id="sdBtn" type="button" aria-pressed="false">SLA-dienst: uit</button></div>
+      <p class="note hide sla-only2" id="sdInfo"></p>
       <h3 class="ch">Auto</h3>
       <div class="two" style="max-width:520px">
         <div class="f"><label for="aKent">Kenteken</label><input id="aKent" autocomplete="off" placeholder="bijv. AB-123-C" style="text-transform:uppercase"></div>
@@ -468,7 +469,7 @@ a.btn{text-decoration:none}
       </div>
       <div class="f" style="max-width:520px"><label for="aType">Type</label><input id="aType" autocomplete="off" placeholder="bijv. e-Niro 64 kWh"></div>
       <div class="two" style="max-width:520px">
-        <div class="f"><label for="aNaam">Je naam</label><input id="aNaam" autocomplete="off" placeholder="bijv. Willem"></div>
+        <div class="f"><label for="aNaam">Je naam</label><input id="aNaam" autocomplete="off" placeholder="bijv. Jan"></div>
         <div class="f"><label for="aBedr">Naam onderneming</label><input id="aBedr" autocomplete="off" placeholder="DH Automation Technology"></div>
       </div>
       <p class="note uitleg" style="margin-top:-4px">Staat bovenaan in de app, op de kilometerbon in Excel (en in de bestandsnaam) en in het maandoverzicht.</p>
@@ -562,6 +563,16 @@ a.btn{text-decoration:none}
  </div>
 </main>
 
+<div class="ov" id="welOv" role="dialog" aria-modal="true" aria-labelledby="welT" style="z-index:11"><div class="sheet" style="max-width:520px;max-height:92vh;overflow:auto"><h3 id="welT">Welkom bij de kilometerregistratie</h3>
+  <p class="note" style="margin:0 0 12px">Een paar gegevens om te beginnen. Alles blijft op deze telefoon; je kunt het later aanpassen bij Instellingen.</p>
+  <div class="f"><label for="wNaam">Je naam</label><input id="wNaam" autocomplete="name"></div>
+  <div class="f"><label for="wKent">Kenteken van je auto</label><input id="wKent" autocomplete="off" placeholder="bijv. AB-123-C" style="text-transform:uppercase"><small class="note" id="wRdw" style="display:block;margin-top:4px"></small></div>
+  <div class="two"><div class="f"><label for="wMerk">Merk</label><input id="wMerk" autocomplete="off"></div><div class="f"><label for="wType">Type</label><input id="wType" autocomplete="off"></div></div>
+  <div class="f"><label for="wThuis">Je thuisadres <span class="opt">voor de plek Thuis</span></label><input id="wThuis" autocomplete="street-address" placeholder="straat, huisnummer, plaats"></div>
+  <div class="two"><div class="f"><label for="wCap">Accucapaciteit (kWh)</label><input id="wCap" inputmode="decimal" placeholder="bijv. 75"></div><div class="f"><label for="wMaxr">Actieradius bij volle accu (km)</label><input id="wMaxr" inputmode="numeric" placeholder="bijv. 280"></div></div>
+  <p class="note" style="margin:-4px 0 10px">Weet je het niet precies? Neem wat het display laat zien met een volle accu op een gewone dag. De app leert daarna zelf bij.</p>
+  <label class="chk"><input type="checkbox" id="wSla"> Ik heb SLA-dienst en mag de auto dan privé gebruiken</label>
+  <div class="acts2" style="margin-top:12px"><button class="btn" type="button" id="welLater">Later</button><div class="r"><button class="btn pri" type="button" id="welOk">Beginnen</button></div></div></div></div>
 <div class="ov" id="navOv" role="dialog" aria-modal="true" aria-labelledby="navT" style="z-index:10"><div class="sheet" style="max-width:520px"><h3 id="navT">Navigeren</h3>
   <div id="navBody"></div>
   <div class="f" style="margin-top:10px"><label for="navDest">Ergens anders heen?</label><input id="navDest" list="ldList" autocomplete="off" placeholder="Kies een plek of typ een adres"></div>
@@ -1243,7 +1254,7 @@ $('#mPdf').onclick=async()=>{
   catch(e){$('#mMsg').textContent=e?.code==='declined'?'Opslaan geannuleerd.':e?.code==='host_unavailable'?'Deze app kan geen bestanden opslaan; open hem in een browser of gebruik Kopieer tekst.':'Opslaan lukte niet ('+(e?.code||'fout')+').'}
 };
 /* ---------- plekken ---------- */
-const SEED=[{id:'werk',naam:'Werk',categorie:'Werk',adres:'DH Automation, Meetlat 15, 4251 LX Werkendam',lat:null,lon:null,bron:null},{id:'thuis',naam:'Thuis',categorie:'Thuis',adres:'Weverwijk 4, Leerbroek',lat:null,lon:null,bron:null}];
+const SEED=[{id:'werk',naam:'Werk',categorie:'Werk',adres:'DH Automation, Meetlat 15, 4251 LX Werkendam',lat:null,lon:null,bron:null},{id:'thuis',naam:'Thuis',categorie:'Thuis',adres:'',lat:null,lon:null,bron:null}];
 const CATS=['Thuis','Werk','Klant','Leverancier','Overig'];
 function initPlekken(a){plekken=Array.isArray(a)?a:SEED.map(p=>({...p}));for(const p of plekken){if(!p.categorie&&(p.id==='werk'||p.id==='thuis'))p.categorie=p.id==='werk'?'Werk':'Thuis'}}
 const plekBy=id=>(plekken||[]).find(p=>p.id===id);
@@ -1954,7 +1965,7 @@ function renderEff(s){
     return (ladRow||'')+`<div class="seg"><span>${esc(fdate(e.datum))}${e.seg.temp!=null?'<br><small style="color:var(--mut)">'+esc(fmtT(e.seg.temp))+'C</small>':''}</span><span class="bar" title="${fmt(e.seg.km)} km gereden, ${fmt(e.seg.drop)} km actieradius gebruikt"><i class="${ef<.85?'lo':''}" style="width:${w.toFixed(1)}%"></i><s style="left:${(100/1.5).toFixed(1)}%"></s><em>${fmt(e.seg.km)} km / ${fmt(e.seg.drop)} km</em></span><span class="v">${Math.round(ef*100)}%</span></div>`}).join('')
     :'<div class="empty">Voer twee ritten in met de actieradius erbij (zonder te laden ertussen), dan zie je hier hoe efficiënt je rijdt.</div>';
 }
-function render(){try{renderXlCard()}catch(e){}try{renderStilSum()}catch(e){}
+function render(){try{renderXlCard()}catch(e){}try{applySla()}catch(e){}try{renderStilSum()}catch(e){}
   const s=withDiffs(),last=s[s.length-1];lastS=s;renderEff(s);renderBat(s);renderStyle(s);renderSuggest(s);renderRemind(s);renderOnderhoud();renderMonth();renderSd();renderPlekList();renderTrips();try{renderPaalNote()}catch(e){}try{renderRoutes()}catch(e){}try{renderPalen()}catch(e){}try{renderRond()}catch(e){}fillXlPer();redrawFigs();renderCmpNote();
   const digits=last?String(Math.round(last.stand)).padStart(6,'0'):'000000';
   $('#odo').innerHTML=[...digits].map((c,i)=>`<span class="roll" style="animation-delay:${i*40}ms">${esc(c)}</span>`).join('')+'<span class="u">km</span>';
@@ -2532,6 +2543,32 @@ $('#rdwVernieuw').addEventListener('click',async()=>{$('#rdwInfo').innerHTML='<s
 $('#aKent').addEventListener('change',()=>setTimeout(()=>rdwCheck(true),50));
 setTimeout(()=>rdwCheck(false),1500);
 
+
+/* ---------- meerdere gebruikers: SLA-instelling en welkom ---------- */
+function slaOn(){const v=localStorage.getItem('km-sla');if(v!=null)return v==='1';return sdPeriodes.length>0||entries.some(e=>e.sd)}
+function applySla(){const on=slaOn();$('#slaGebruik').checked=on;document.querySelectorAll('.sla-only,.sla-only2,#sdLab').forEach(x=>x.style.display=on?'':'none')}
+$('#slaGebruik').addEventListener('change',()=>{localStorage.setItem('km-sla',$('#slaGebruik').checked?'1':'0');applySla()});
+async function rdwVoertuig(k){k=kentKaal(k);if(k.length<6)return null;try{const v=(await (await fetch('https://opendata.rdw.nl/resource/m9d7-ebf2.json?kenteken='+k)).json())[0];if(!v)return{fout:true};
+  let b=null;try{b=(await (await fetch('https://opendata.rdw.nl/resource/8ys7-d773.json?kenteken='+k)).json()).find(x=>/elektr/i.test(x.brandstof_omschrijving||''))||null}catch(e){}
+  const wltp=b&&+(b.actie_radius_enkel_elektrisch_wltp||b.actie_radius_wltp||0)||null,wh=b&&+(b.elektrisch_verbruik_enkel_elektrisch_wltp||0)||null;
+  return{merk:v.merk||'',type:v.handelsbenaming||'',wltp,cap:wltp&&wh?Math.round(wltp*wh/1000):null}}catch(e){return null}}
+const cap1=w=>w?w.charAt(0)+w.slice(1).toLowerCase():'';
+let welTimer=null;
+$('#wKent').addEventListener('input',()=>{clearTimeout(welTimer);welTimer=setTimeout(async()=>{const k=$('#wKent').value;if(kentKaal(k).length<6){$('#wRdw').textContent='';return}$('#wRdw').innerHTML='<span class="spin"></span>Opzoeken bij de RDW…';
+  const r=await rdwVoertuig(k);if(!r){$('#wRdw').textContent='De RDW is niet bereikbaar; vul merk en type zelf in.';return}if(r.fout){$('#wRdw').textContent='Dit kenteken staat niet bij de RDW.';return}
+  if(!$('#wMerk').value)$('#wMerk').value=cap1(r.merk);if(!$('#wType').value)$('#wType').value=cap1(r.type);
+  if(r.wltp&&!$('#wMaxr').value)$('#wMaxr').value=String(Math.round(r.wltp*.85));if(r.cap&&!$('#wCap').value)$('#wCap').value=String(r.cap);
+  $('#wRdw').textContent=`Gevonden: ${cap1(r.merk)} ${cap1(r.type)}${r.wltp?` · officiële actieradius ${r.wltp} km (WLTP); ingevuld is ${Math.round(r.wltp*.85)} km, wat je in de praktijk ongeveer haalt`:''}.`},600)});
+function welkomNodig(){return LOCAL&&!entries.length&&!(auto&&auto.kenteken)&&localStorage.getItem('km-welkom')!=='1'}
+function welkomOpen(){$('#wNaam').value=auto.naam||'';$('#wKent').value=auto.kenteken||'';$('#wMerk').value=auto.merk||'';$('#wType').value=auto.type||'';const T=plekBy('thuis');$('#wThuis').value=T&&T.adres||'';$('#wCap').value=cap||'';$('#wMaxr').value=maxr||'';$('#wSla').checked=slaOn();$('#welOv').classList.add('on')}
+$('#welLater').addEventListener('click',()=>{localStorage.setItem('km-welkom','1');$('#welOv').classList.remove('on')});
+$('#welOk').addEventListener('click',async()=>{const n=v=>{const x=parseFloat(String(v).replace(',','.'));return isNaN(x)?null:x};
+  auto={...auto,naam:$('#wNaam').value.trim(),kenteken:$('#wKent').value.trim().toUpperCase(),merk:$('#wMerk').value.trim(),type:$('#wType').value.trim()};
+  const T=plekBy('thuis'),adr=$('#wThuis').value.trim();if(T&&adr&&adr!==T.adres){T.adres=adr;T.lat=null;T.lon=null;T.bron=null}
+  const c=n($('#wCap').value),m=n($('#wMaxr').value);if(c){cap=c;$('#cap').value=c}if(m){maxr=m;fab=m;$('#maxr').value=m;$('#fab').value=m}
+  localStorage.setItem('km-sla',$('#wSla').checked?'1':'0');localStorage.setItem('km-welkom','1');
+  await savePrefs();fillAuto();applySla();$('#welOv').classList.remove('on');try{geoPlekken()}catch(e){}try{renderPlekList()}catch(e){}setTimeout(()=>rdwCheck(true),300);render()});
+setTimeout(()=>{applySla();if(welkomNodig())welkomOpen()},1200);
 async function laadCheck(rec){try{
   if(!rec||num(rec.radius)==null||rec.datum!==today())return;
   const last=[...entries].sort(cmp).pop();if(!last||last.id!==rec.id)return;
@@ -2725,7 +2762,7 @@ async function buildExcel(per){
 function localStore(){
   const K='km-logboek';let raw={};try{raw=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
   xlAuto=raw.xlAuto!==false;xlDone=raw.xlDone||'';$('#xlAutoOn').checked=xlAuto;xlReady.prefs=xlReady.data=true;
-  entries=raw.entries||[];maxPerDay=raw.maxPerDay||800;cap=raw.cap||null;if(cap)$('#cap').value=cap;fab=raw.fab===undefined?280:raw.fab;$('#fab').value=fab||'';maxr=raw.maxr===undefined?244:raw.maxr;$('#maxr').value=maxr||'';remd=raw.remd||4;onderhoud=raw.onderhoud||[];banden=raw.banden!==false;bandenDone=raw.bandenDone||'';sdAan=!!raw.sdAan;sdPeriodes=raw.sdPeriodes||[];initPlekken(raw.plekken);auto=raw.auto||{};fillAuto();if(raw.ladenGrens!=null){ladenGrens=raw.ladenGrens;$('#ladg').value=ladenGrens}afstanden=raw.afstanden||[];$('#bandenOn').checked=banden;$('#remd').value=remd;dismiss=raw.dismiss||'';
+  entries=raw.entries||[];maxPerDay=raw.maxPerDay||800;cap=raw.cap||null;if(cap)$('#cap').value=cap;fab=raw.fab===undefined?((raw.entries||[]).length?280:null):raw.fab;$('#fab').value=fab||'';maxr=raw.maxr===undefined?((raw.entries||[]).length?244:null):raw.maxr;$('#maxr').value=maxr||'';remd=raw.remd||4;onderhoud=raw.onderhoud||[];banden=raw.banden!==false;bandenDone=raw.bandenDone||'';sdAan=!!raw.sdAan;sdPeriodes=raw.sdPeriodes||[];initPlekken(raw.plekken);auto=raw.auto||{};fillAuto();if(raw.ladenGrens!=null){ladenGrens=raw.ladenGrens;$('#ladg').value=ladenGrens}afstanden=raw.afstanden||[];$('#bandenOn').checked=banden;$('#remd').value=remd;dismiss=raw.dismiss||'';
   let del=raw.del||{},prefsT=raw.prefsT||0;
   const w=()=>{try{localStorage.setItem(K,JSON.stringify({del,prefsT,xlAuto,xlDone,entries,maxPerDay,cap,fab,maxr,remd,dismiss,onderhoud,banden,bandenDone,sdAan,sdPeriodes,plekken,auto,ladenGrens,afstanden}))}catch(e){}};
   return{put:async r=>{if(LOCAL)r={...r,mt:Date.now()};entries=entries.filter(x=>x.id!==r.id).concat(r);w();render();syncSoon()},remove:async id=>{entries=entries.filter(x=>x.id!==id);if(LOCAL)del[id]=Date.now();w();render();syncSoon()},
