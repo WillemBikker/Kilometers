@@ -639,7 +639,7 @@ a.btn{text-decoration:none}
     </details>
     <div class="f hide" id="redenBox"><label for="fReden">Reden van wijziging <span class="opt">(verplicht als je stand, datum, tijd, actieradius, accu of laden wijzigt)</span></label><input id="fReden" autocomplete="off" placeholder="bijv. stand verkeerd gelezen van foto"><p class="note" id="corrHist" style="margin:0"></p></div>
     </div>
-    <div id="stilQ" class="ev-only"></div>
+    <div id="stilQ" class="ev-only"></div><div id="volQ" class="ev-only"></div>
     <div id="tusQ"></div>
     <div class="iss" id="iss" aria-live="polite"></div>
     <div class="acts2">
@@ -862,6 +862,17 @@ fig('#g12',(W,H)=>{
   kpi('g12',`${String(bh).padStart(2,'0')}–${String(bh+1).padStart(2,'0')} uur<small>meeste km bij aankomst</small>`);
   return out;
 });
+
+/* ---------- reden van een onvolledige lading ---------- */
+const LAADREDEN0=[{naam:'Stekker los of laden onderbroken',telt:false},{naam:'Bewust niet vol geladen',telt:false},{naam:'Snellader, gestopt rond 80%',telt:false},{naam:'Koud weer',telt:true},{naam:'Weet ik niet',telt:true}];
+function laadRedenMem(){try{return JSON.parse(localStorage.getItem('km-laadreden')||'{}')}catch(e){return{}}}
+function laadRedenen(){const M=laadRedenMem(),cnt={};for(const e of entries)if(e.laadReden)cnt[e.laadReden]=(cnt[e.laadReden]||0)+1;
+  const L=[...LAADREDEN0.map(r=>({...r})),...Object.keys(M).filter(k=>!LAADREDEN0.some(r=>r.naam===k)).map(k=>({naam:k,telt:!!M[k].telt}))];
+  for(const r of L)r.n=cnt[r.naam]||0;return L.sort((a,b)=>b.n-a.n)}
+function laadRedenTelt(naam){const d=LAADREDEN0.find(r=>r.naam===naam);if(d)return d.telt;const M=laadRedenMem();return M[naam]?!!M[naam].telt:false}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-volr]');if(!b||!draft)return;let v=b.dataset.volr;
+  if(v==='__eigen'){v=$('#volEigen').value.trim();if(!v){$('#volEigen').focus();return}const M=laadRedenMem();if(!M[v]){M[v]={telt:false};try{localStorage.setItem('km-laadreden',JSON.stringify(M))}catch(e){}}}
+  draft.laadReden=draft.laadReden===v&&b.dataset.volr!=='__eigen'?'':v;draft.deelLading=!!draft.laadReden&&!laadRedenTelt(draft.laadReden);updIssues()});
 /* ---------- laadkosten ---------- */
 function laadBoxUpd(d){const on=$('#fLaden').checked||!!(d&&d.ladenVoor);$('#laadBox').classList.toggle('hide',!on);if(on&&d&&d===draft&&!d.id)setTimeout(()=>laadAuto(d),0);
   if(on){const P=[...new Set(entries.filter(e=>e.laadPaal).map(e=>e.laadPaal))];$('#paalList').innerHTML=P.map(x=>`<option value="${esc(x)}">`).join('')}}
@@ -1024,7 +1035,7 @@ fig('#g5',(W,H)=>{
   const step=(x1-x0)>30?10:5;for(let v=x0;v<=x1;v+=step)out+=T(X(v),H-P.b+16,v+'°C',v===x0?'start':v+step>x1?'end':'middle');
   return out;
 });
-function fullPoints(s){return s.filter(e=>e.laden&&num(e.radius)!=null&&(num(e.accu)==null||e.accu>=80)).map(e=>({e,v:num(e.accu)?e.radius*100/e.accu:e.radius}))}
+function fullPoints(s){return s.filter(e=>e.laden&&!e.deelLading&&num(e.radius)!=null&&(num(e.accu)==null||e.accu>=80)).map(e=>({e,v:num(e.accu)?e.radius*100/e.accu:e.radius}))}
 const tms=e=>{const[y,mo,d]=e.datum.split('-').map(Number),[hh,mm]=(e.tijd||'12:00').split(':').map(Number);return new Date(y,mo-1,d,hh||0,mm||0).getTime()};
 fig('#g4',(W,H)=>{
   {const es=estimate(lastS);kpi('g4',es.full?`±${fmt(es.full)} km<small>volle accu, jouw rijstijl</small>`:maxr?`${fmt(maxr)} km<small>huidig maximum</small>`:'')}
@@ -2154,6 +2165,13 @@ function updIssues(){
     $('#stilQ').innerHTML=eq?`<div class="sug" style="margin:0 0 12px"><h3>Niet gereden, wel ${fmt(p0-rr)} km actieradius minder</h3><p>De stand is gelijk aan je vorige invoer. Wat gebeurde er?</p>
       <div class="acts">${['voorverwarmen','stilstand'].map(k=>`<button class="btn small${draft.stil===k?' pri':''}" type="button" data-stil="${k}">${esc(STIL[k])}</button>`).join('')}<button class="btn small" type="button" data-stil="fout">Verkeerd ingevuld</button></div>
       <p class="note uitleg" style="margin:6px 0 0">Dit telt niet als rit en komt niet op de kilometerbon. Het verbruik zie je bij Grafieken → Accu, en je volgende rit rekent vanaf deze actieradius.</p></div>`:''}
+  {const vq=is.find(x=>x.c==='vollaag');const el=$('#volQ');
+    if(vq&&isEV()){is=is.filter(x=>x.c!=='vollaag');const R=laadRedenen(),cur=draft.laadReden||'';
+      el.innerHTML=`<div class="sug" style="margin:0 0 12px"><h3>Niet helemaal vol geladen?</h3><p>${esc(vq.t.replace(/ Dat kan door.*$/,''))} Weet je waardoor?</p>
+        <div class="acts">${R.map(r=>`<button class="btn small${cur===r.naam?' pri':''}" type="button" data-volr="${esc(r.naam)}">${esc(r.naam)}${r.n?` <span style="opacity:.6">(${r.n}×)</span>`:''}</button>`).join('')}</div>
+        <div class="fbar" style="margin:8px 0 0"><input id="volEigen" autocomplete="off" placeholder="Andere reden" style="flex:1;min-width:0" value="${R.some(r=>r.naam===cur)?'':esc(cur)}"><button class="btn small" type="button" data-volr="__eigen">Gebruik</button></div>
+        <p class="note uitleg" style="margin:6px 0 0">${cur?(draft.deelLading?'Deze lading telt niet mee voor je volle actieradius en de verwachte accustaat.':'Deze lading telt gewoon mee: de lagere actieradius zegt iets over je accu of rijstijl.'):'Bij een oorzaak buiten de auto (zoals een losgekoppelde stekker) telt deze lading niet mee voor je volle actieradius en de verwachte accustaat. De app onthoudt je keuzes en zet de vaakst gekozen redenen voorop.'}</p></div>`}
+    else el.innerHTML=''}
   draft.ladenQ=ladenCheck(draft);
   if(draft.ladenQ)is.unshift({c:'ladenvraag',k:'e',f:'ritBox',fixed:true,t:'Beantwoord eerst de vraag of je hebt geladen (bovenaan).'});
   if(draft.ladenVoor&&!draft.id&&num(draft.startRadius)==null)is.unshift({c:'ladenstart',k:'e',f:'fStartRad',fixed:true,t:'Vul de actieradius bij vertrek in (na het laden).'});
@@ -2255,7 +2273,7 @@ $('#save').onclick=async()=>{
   const d=draft,b=$('#save');b.disabled=true;b.textContent='Opslaan…';
   try{
     if(d.blob&&assets){try{const r=await assets.upload(d.blob);d.fotoId=r.id}catch(e){}}
-    const rec={id:d.id||('s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),datum:d.datum,stand:d.stand,soort:d.soort,omschrijving:d.omschrijving||'',fotoId:d.fotoId||null,ai:d.ai||null,akkoord:d.akkoord||[],t:d.t||Date.now(),route:d.route||'',fotoTijd:d.fotoTijd||null,tijd:d.tijd||'',radius:num(d.radius),startRadius:num(d.startRadius),temp:num(d.temp),accu:num(d.accu),laden:!!d.laden,ladenVoor:!!d.ladenVoor&&!d.laden,...((d.laden||d.ladenVoor)&&num(d.laadKost)!=null?{laadKost:num(d.laadKost),...(d.laadKostGeschat?{laadKostGeschat:true}:{})}:{}),...((d.laden||d.ladenVoor)&&num(d.laadKwh)!=null?{laadKwh:num(d.laadKwh)}:{}),...((d.laden||d.ladenVoor)&&d.laadPaal?{laadPaal:d.laadPaal}:{}),sd:!!d.sd,ander:!!d.ander,project:d.project||'',...(d.stil?{stil:d.stil}:{}),...(LOCAL&&num(d.temp)==null&&localStorage.getItem('km-temp')!=='uit'&&!d.id?{tempTodo:true}:{}),...(LOCAL&&!d.project&&!d.id&&window.KM_ms&&window.KM_ms.config().client?{agTodo:true}:{}),bestuurder:d.ander?(d.bestuurder||''):'',weg:d.weg||'',van:d.van?{naam:d.van.naam,plekId:d.van.plekId||null,lat:hasLoc(d.van)?d.van.lat:null,lon:hasLoc(d.van)?d.van.lon:null,bron:d.van.bron||null,exact:!!d.van.exact}:null,
+    const rec={id:d.id||('s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),datum:d.datum,stand:d.stand,soort:d.soort,omschrijving:d.omschrijving||'',fotoId:d.fotoId||null,ai:d.ai||null,akkoord:d.akkoord||[],t:d.t||Date.now(),route:d.route||'',fotoTijd:d.fotoTijd||null,tijd:d.tijd||'',radius:num(d.radius),startRadius:num(d.startRadius),temp:num(d.temp),accu:num(d.accu),laden:!!d.laden,ladenVoor:!!d.ladenVoor&&!d.laden,...((d.laden||d.ladenVoor)&&num(d.laadKost)!=null?{laadKost:num(d.laadKost),...(d.laadKostGeschat?{laadKostGeschat:true}:{})}:{}),...((d.laden||d.ladenVoor)&&num(d.laadKwh)!=null?{laadKwh:num(d.laadKwh)}:{}),...((d.laden||d.ladenVoor)&&d.laadPaal?{laadPaal:d.laadPaal}:{}),...((d.laden||d.ladenVoor)&&d.laadReden?{laadReden:d.laadReden,...(d.deelLading?{deelLading:true}:{})}:{}),sd:!!d.sd,ander:!!d.ander,project:d.project||'',...(d.stil?{stil:d.stil}:{}),...(LOCAL&&num(d.temp)==null&&localStorage.getItem('km-temp')!=='uit'&&!d.id?{tempTodo:true}:{}),...(LOCAL&&!d.project&&!d.id&&window.KM_ms&&window.KM_ms.config().client?{agTodo:true}:{}),bestuurder:d.ander?(d.bestuurder||''):'',weg:d.weg||'',van:d.van?{naam:d.van.naam,plekId:d.van.plekId||null,lat:hasLoc(d.van)?d.van.lat:null,lon:hasLoc(d.van)?d.van.lon:null,bron:d.van.bron||null,exact:!!d.van.exact}:null,
       loc:d.loc&&(hasLoc(d.loc)||d.loc.naam)?{naam:d.loc.naam||'',lat:hasLoc(d.loc)?d.loc.lat:null,lon:hasLoc(d.loc)?d.loc.lon:null,bron:d.loc.bron||null,plekId:d.loc.plekId||null,exact:!!d.loc.exact}:null};
     {const o=d.id&&entries.find(x=>x.id===d.id),df=corrDiffs({...rec,id:d.id});rec.correcties=[...((o&&o.correcties)||[])];
       if(o&&df.length)rec.correcties.push({op:fdate(today())+' '+nowTime(),wijz:df,reden:d.reden||''})}
