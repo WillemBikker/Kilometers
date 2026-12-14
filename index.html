@@ -522,6 +522,7 @@ a.btn{text-decoration:none}
       <h3 class="ch">Laadstops</h3>
       <div class="f" style="max-width:520px"><label for="ocmKey">Open Charge Map-sleutel <span class="opt">optioneel</span></label><input id="ocmKey" type="password" autocomplete="off" placeholder="xxxxxxxx-xxxx-…"></div>
       <div class="acts"><button class="btn small" type="button" id="ocmTest">Sleutel testen</button></div><p class="note" id="ocmMsg" role="status"></p>
+      <label class="chk"><input type="checkbox" id="ladenNL"> Bij voorkeur laden in Nederland <span class="opt">(buitenlandse laadpalen alleen als er geen Nederlandse binnen bereik is)</span></label>
       <p class="note uitleg">Is je actieradius te laag voor een afspraak in je agenda, dan stelt de app een laadstop voor. Eerst plekken waar je eerder laadde, daarna snelladers langs de route, gekozen op beoordelingen en meldingen van andere rijders. Voor die snelladers is een gratis sleutel van openchargemap.org nodig (account maken, dan My Profile → My Apps → Register an application). De sleutel blijft alleen op deze telefoon.</p>
 </div>
       <h3 class="ch">Microsoft 365: Outlook en OneDrive</h3>
@@ -2463,14 +2464,19 @@ async function laadstopVoorstel(van,naar,bereik){
   const a=locOf(van),b=locOf(naar);if(!a||!b)return null;const D=hav(a,b)*1.3,maxD=Math.max(10,bereik-20);
   const pos=c=>{const da=hav(a,c)*1.3,db=hav(c,b)*1.3;return{da,omweg:da+db-D}};
   const eigen=eigenLaadplekken().map(c=>({...c,...pos(c)})).filter(c=>c.da<=maxD&&c.omweg<=15);
-  const o=await ocmLangs(a,b),vreemd=o.lijst.map(c=>({...c,...pos(c)})).filter(c=>c.da<=maxD&&c.omweg<=15);
+  const o=await ocmLangs(a,b);let vreemd=o.lijst.map(c=>({...c,...pos(c)})).filter(c=>c.da<=maxD&&c.omweg<=15);
+  for(const c of eigen){const m=o.lijst.find(x=>hav(x,c)<.3);if(m&&m.land)c.land=m.land}
+  let geenNL=false;if(ladenNL()){const nl=vreemd.filter(c=>c.land==='NL'),enl=eigen.filter(c=>!c.land||c.land==='NL');
+    if(nl.length||enl.length){vreemd=nl;eigen.splice(0,eigen.length,...enl)}else if(vreemd.length||eigen.length)geenNL=true}
   for(const c of [...eigen,...vreemd]){const q=eigenPrijs(c.naam);if(q){c.prijs=q.pkwh;c.prijsBron='jij betaalde'}else{const v=ocmPrijs(c.kosten);if(v!=null){c.prijs=v;c.prijsBron='volgens Open Charge Map'}else{const t=opTarief((c.op||'')+' '+c.naam,c.land||'NL');if(t){c.prijs=t.p;c.prijsBron='richtprijs '+t.n}}}}
   const sc=c=>(c.rating!=null?(c.rating-3)*1.2:0)+Math.min(3,c.ok*.5)-c.fout*1.5+Math.min(1.5,c.kw/100)-c.omweg*.15-(c.prijs!=null?(c.prijs-.55)*8:0);
   eigen.sort((x,y)=>y.n-x.n||x.da-y.da);vreemd.sort((x,y)=>sc(y)-sc(x));
-  return{lijst:[...eigen.slice(0,2),...vreemd.filter(v=>!eigen.some(e=>hav(e,v)<.3)).slice(0,3-Math.min(2,eigen.length))],geenSleutel:o.geenSleutel,fout:o.fout,D}}
+  return{lijst:[...eigen.slice(0,2),...vreemd.filter(v=>!eigen.some(e=>hav(e,v)<.3)).slice(0,3-Math.min(2,eigen.length))],geenSleutel:o.geenSleutel,fout:o.fout,D,geenNL}}
+const ladenNL=()=>localStorage.getItem('km-ladennl')!=='0';
+const landNaam=l=>({DE:'Duitsland',BE:'België',FR:'Frankrijk',LU:'Luxemburg'})[l]||l;
 const gmaps=c=>`https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lon}`;
-function laadstopHtml(v){if(!v)return'';const L=v.lijst;
-  let h=L.length?'<b>Laadstop onderweg:</b><ul style="margin:6px 0 0;padding-left:18px">'+L.map(c=>`<li style="margin:0 0 6px"><a href="${gmaps(c)}" target="_blank" rel="noopener">${esc(c.naam)}${c.plaats?', '+esc(c.plaats):''}</a><br><small>${c.eigen?`hier laadde je eerder (${c.n}×)${c.prijs!=null?' · '+eur(c.prijs)+'/kWh':''}`:[c.prijs!=null?`${eur(c.prijs)}/kWh (${c.prijsBron})`:'prijs onbekend',c.kw?Math.round(c.kw)+' kW':'',c.rating!=null?`★ ${c.rating.toLocaleString('nl-NL',{maximumFractionDigits:1})} (${c.nr} beoordeling${c.nr===1?'':'en'})`:'nog geen beoordelingen',c.ok||c.fout?`${c.ok}× gelukt, ${c.fout}× mislukt`:''].filter(Boolean).join(' · ')} · na ${fmt(Math.round(c.da))} km${c.omweg>=1?`, ${fmt(Math.round(c.omweg))} km omrijden`:''}</small></li>`).join('')+'</ul>':'';
+function laadstopHtml(v){if(!v)return'';const L=v.lijst;const nlNote=v.geenNL?'<p class="note" style="margin:4px 0 6px">Geen Nederlandse laadpaal binnen bereik; dit zijn de beste in het buitenland.</p>':'';
+  let h=L.length?'<b>Laadstop onderweg:</b>'+nlNote+'<ul style="margin:6px 0 0;padding-left:18px">'+L.map(c=>`<li style="margin:0 0 6px"><a href="${gmaps(c)}" target="_blank" rel="noopener">${esc(c.naam)}${c.plaats?', '+esc(c.plaats):''}${c.land&&c.land!=='NL'?' ('+esc(landNaam(c.land))+')':''}</a><br><small>${c.eigen?`hier laadde je eerder (${c.n}×)${c.prijs!=null?' · '+eur(c.prijs)+'/kWh':''}`:[c.prijs!=null?`${eur(c.prijs)}/kWh (${c.prijsBron})`:'prijs onbekend',c.kw?Math.round(c.kw)+' kW':'',c.rating!=null?`★ ${c.rating.toLocaleString('nl-NL',{maximumFractionDigits:1})} (${c.nr} beoordeling${c.nr===1?'':'en'})`:'nog geen beoordelingen',c.ok||c.fout?`${c.ok}× gelukt, ${c.fout}× mislukt`:''].filter(Boolean).join(' · ')} · na ${fmt(Math.round(c.da))} km${c.omweg>=1?`, ${fmt(Math.round(c.omweg))} km omrijden`:''}</small></li>`).join('')+'</ul>':'';
   if(!L.length&&v.geenSleutel)h+='<small>Vul bij Instellingen een (gratis) Open Charge Map-sleutel in, dan stelt de app hier snelladers met beoordelingen voor.</small>';
   else if(!L.length)h+='<small>Geen geschikte snellader gevonden langs de route.</small>';
   return h}
@@ -2938,7 +2944,7 @@ $('#bakFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev
     const p=b.prefs||{};xlAuto=p.xlAuto!==false;xlDone=p.xlDone||'';if(p.maxPerDay)maxPerDay=p.maxPerDay;cap=p.cap||null;if(p.fab!==undefined)fab=p.fab;if(p.maxr!==undefined)maxr=p.maxr;if(p.remd)remd=p.remd;dismiss=p.dismiss||'';onderhoud=p.onderhoud||[];banden=p.banden!==false;bandenDone=p.bandenDone||'';sdAan=!!p.sdAan;sdPeriodes=p.sdPeriodes||[];if(Array.isArray(p.plekken))initPlekken(p.plekken);auto=p.auto||{};if(p.ladenGrens!=null)ladenGrens=p.ladenGrens;afstanden=p.afstanden||[];
     await savePrefs();await stap(1,1);pr.innerHTML+=' — klaar, de app laadt opnieuw.';setTimeout(()=>location.reload(),600)}catch(e){$('#bakMsg').textContent='Terugzetten lukte niet ('+(e?.code||e?.message||'fout')+').'}});
 if(LOCAL){setTimeout(()=>{if(plekken)geoPlekken()},2500);$('#localSet').classList.remove('hide');$('#apiKey').value=localStorage.getItem('km-key')||'';$('#tempOn').checked=localStorage.getItem('km-temp')!=='uit';
-  $('#ocmKey').value=localStorage.getItem('km-ocm')||'';$('#ocmKey').addEventListener('change',()=>{localStorage.setItem('km-ocm',$('#ocmKey').value.trim());$('#ocmMsg').textContent=''});
+  $('#ladenNL').checked=ladenNL();$('#ladenNL').addEventListener('change',()=>localStorage.setItem('km-ladennl',$('#ladenNL').checked?'1':'0'));$('#ocmKey').value=localStorage.getItem('km-ocm')||'';$('#ocmKey').addEventListener('change',()=>{localStorage.setItem('km-ocm',$('#ocmKey').value.trim());$('#ocmMsg').textContent=''});
   $('#ocmTest').addEventListener('click',async()=>{const key=$('#ocmKey').value.trim(),m=$('#ocmMsg');localStorage.setItem('km-ocm',key);if(!key){m.textContent='Vul eerst een sleutel in.';return}
     const W=werkPlek(),c=W&&hasLoc(W)?W:{lat:51.7955,lon:4.8942};m.innerHTML='<span class="spin"></span>Testen…';
     try{const r=await fetch('https://api.openchargemap.io/v3/poi/?'+new URLSearchParams({output:'json',key,latitude:c.lat,longitude:c.lon,distance:'15',distanceunit:'KM',minpowerkw:'50',maxresults:'50',compact:'true',verbose:'false'}));
