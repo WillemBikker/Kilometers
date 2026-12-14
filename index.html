@@ -2460,8 +2460,12 @@ async function ocmLangs(a,b){const key=LOCAL?localStorage.getItem('km-ocm')||'':
       const kw=Math.max(0,...(x.Connections||[]).map(c=>c.PowerKW||0));
       return{naam:A.Title||'Snellader',plaats:A.Town||'',lat:A.Latitude,lon:A.Longitude,kw,kosten:x.UsageCost||'',op:(x.OperatorInfo&&x.OperatorInfo.Title)||'',land:(A.Country&&A.Country.ISOCode)||'',rating:rt.length?rt.reduce((p,q)=>p+q,0)/rt.length:null,nr:rt.length,ok,fout,status:x.StatusTypeID}}).filter(c=>Number.isFinite(c.lat)&&c.status!==100&&c.status!==150&&c.status!==200)}}
   catch(e){return{lijst:[],fout:true}}}
+async function landVan(l){if(!l)return null;const p=l.plekId&&plekBy(l.plekId);if(p&&p.land)return p.land;const L=locOf(l);if(!L)return null;
+  try{const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&lat=${L.lat}&lon=${L.lon}`,{headers:{'Accept-Language':'nl'}})).json(),cc=j&&j.address&&j.address.country_code?j.address.country_code.toUpperCase():null;
+    if(cc&&p){p.land=cc;savePrefs()}return cc}catch(e){return null}}
 async function laadstopVoorstel(van,naar,bereik){
-  const a=locOf(van),b=locOf(naar);if(!a||!b)return null;const D=hav(a,b)*1.3,maxD=Math.max(10,bereik-20);
+  const a=locOf(van),b=locOf(naar);if(!a||!b)return null;const D=hav(a,b)*1.3,maxD=Math.max(10,bereik*recentEff()-20);
+  const lA=ladenNL()?await landVan(van):null,lB=ladenNL()?await landVan(naar):null,grens=!!lB&&lB!=='NL'&&lA!=='DE'&&lA!=='BE'&&(lA==='NL'||!lA),naarNL=!!lA&&lA!=='NL'&&lB==='NL';
   const pos=c=>{const da=hav(a,c)*1.3,db=hav(c,b)*1.3;return{da,omweg:da+db-D}};
   const eigen=eigenLaadplekken().map(c=>({...c,...pos(c)})).filter(c=>c.da<=maxD&&c.omweg<=15);
   const o=await ocmLangs(a,b);let vreemd=o.lijst.map(c=>({...c,...pos(c)})).filter(c=>c.da<=maxD&&c.omweg<=15);
@@ -2470,12 +2474,16 @@ async function laadstopVoorstel(van,naar,bereik){
     if(nl.length||enl.length){vreemd=nl;eigen.splice(0,eigen.length,...enl)}else if(vreemd.length||eigen.length)geenNL=true}
   for(const c of [...eigen,...vreemd]){const q=eigenPrijs(c.naam);if(q){c.prijs=q.pkwh;c.prijsBron='jij betaalde'}else{const v=ocmPrijs(c.kosten);if(v!=null){c.prijs=v;c.prijsBron='volgens Open Charge Map'}else{const t=opTarief((c.op||'')+' '+c.naam,c.land||'NL');if(t){c.prijs=t.p;c.prijsBron='richtprijs '+t.n}}}}
   const sc=c=>(c.rating!=null?(c.rating-3)*1.2:0)+Math.min(3,c.ok*.5)-c.fout*1.5+Math.min(1.5,c.kw/100)-c.omweg*.15-(c.prijs!=null?(c.prijs-.55)*8:0);
-  eigen.sort((x,y)=>y.n-x.n||x.da-y.da);vreemd.sort((x,y)=>sc(y)-sc(x));
-  return{lijst:[...eigen.slice(0,2),...vreemd.filter(v=>!eigen.some(e=>hav(e,v)<.3)).slice(0,3-Math.min(2,eigen.length))],geenSleutel:o.geenSleutel,fout:o.fout,D,geenNL}}
+  if(grens&&!geenNL){/* vlak voor de grens laden: de laatste Nederlandse laadpaal die je haalt, met acceptabele kwaliteit */
+    const ok=c=>!(c.fout>c.ok&&c.fout>=2)&&!(c.rating!=null&&c.rating<2.5);eigen.sort((x,y)=>y.da-x.da);vreemd=vreemd.filter(ok).sort((x,y)=>(y.da-x.da)||sc(y)-sc(x));
+    for(const c of [...eigen,...vreemd])c.grensStop=true}
+  else if(naarNL&&!geenNL){eigen.sort((x,y)=>x.da-y.da);vreemd.sort((x,y)=>(x.da-y.da)*.2+sc(y)-sc(x))}
+  else{const sc2=c=>sc(c)+1.5*c.da/Math.max(D,1);eigen.sort((x,y)=>y.n-x.n||y.da-x.da);vreemd.sort((x,y)=>sc2(y)-sc2(x))}
+  return{lijst:[...eigen.slice(0,2),...vreemd.filter(v=>!eigen.some(e=>hav(e,v)<.3)).slice(0,3-Math.min(2,eigen.length))],geenSleutel:o.geenSleutel,fout:o.fout,D,geenNL,grens}}
 const ladenNL=()=>localStorage.getItem('km-ladennl')!=='0';
 const landNaam=l=>({DE:'Duitsland',BE:'België',FR:'Frankrijk',LU:'Luxemburg'})[l]||l;
 const gmaps=c=>`https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lon}`;
-function laadstopHtml(v){if(!v)return'';const L=v.lijst;const nlNote=v.geenNL?'<p class="note" style="margin:4px 0 6px">Geen Nederlandse laadpaal binnen bereik; dit zijn de beste in het buitenland.</p>':'';
+function laadstopHtml(v){if(!v)return'';const L=v.lijst;const nlNote=v.geenNL?'<p class="note" style="margin:4px 0 6px">Geen Nederlandse laadpaal binnen bereik; dit zijn de beste in het buitenland.</p>':v.grens?'<p class="note" style="margin:4px 0 6px">Vlak voor de grens, zodat je in het buitenland niet hoeft te laden. De laatste Nederlandse laadpaal die je haalt staat bovenaan.</p>':'';
   let h=L.length?'<b>Laadstop onderweg:</b>'+nlNote+'<ul style="margin:6px 0 0;padding-left:18px">'+L.map(c=>`<li style="margin:0 0 6px"><a href="${gmaps(c)}" target="_blank" rel="noopener">${esc(c.naam)}${c.plaats?', '+esc(c.plaats):''}${c.land&&c.land!=='NL'?' ('+esc(landNaam(c.land))+')':''}</a><br><small>${c.eigen?`hier laadde je eerder (${c.n}×)${c.prijs!=null?' · '+eur(c.prijs)+'/kWh':''}`:[c.prijs!=null?`${eur(c.prijs)}/kWh (${c.prijsBron})`:'prijs onbekend',c.kw?Math.round(c.kw)+' kW':'',c.rating!=null?`★ ${c.rating.toLocaleString('nl-NL',{maximumFractionDigits:1})} (${c.nr} beoordeling${c.nr===1?'':'en'})`:'nog geen beoordelingen',c.ok||c.fout?`${c.ok}× gelukt, ${c.fout}× mislukt`:''].filter(Boolean).join(' · ')} · na ${fmt(Math.round(c.da))} km${c.omweg>=1?`, ${fmt(Math.round(c.omweg))} km omrijden`:''}</small></li>`).join('')+'</ul>':'';
   if(!L.length&&v.geenSleutel)h+='<small>Vul bij Instellingen een (gratis) Open Charge Map-sleutel in, dan stelt de app hier snelladers met beoordelingen voor.</small>';
   else if(!L.length)h+='<small>Geen geschikte snellader gevonden langs de route.</small>';
@@ -2495,6 +2503,7 @@ function volgendLaadpunt(dest){const D=locOf(dest);if(!D)return null;const ids=l
   let best=null;for(const c of cand){const k=kmBetween(dest,c);if(k&&(!best||k.km<best.km))best={l:c,km:k.km}}return best}
 function laadDoel(van,naar){const k1=kmBetween(van,naar);if(!k1)return null;const eff=recentEff(),r5=v=>Math.ceil(v/5)*5,laadbaar=kanLaden(naar),vol=num(maxr)||null;
   const heen=r5(k1.km/eff+RESERVE);let doel=heen,nxt=null,terug=false;
+  if(!laadbaar&&van&&van.grensStop){const d2=r5(2*k1.km/eff+15),teVeel2=!!vol&&d2>vol;return{km1:k1.km,why:k1.why,eff,laadbaar,nxt:null,terug:false,grens:true,stopNaam:van.naam,doel:teVeel2?vol:Math.max(heen,d2),vol,teVeel:teVeel2,heenTeVer:!!vol&&heen>vol}}
   if(!laadbaar){const n=volgendLaadpunt(naar);
     /* alleen doorrekenen naar het volgende laadpunt als dat met één accu te halen is; anders laad je op de terugweg onderweg */
     if(n&&(!vol||(k1.km+n.km)/eff+15<=vol)){nxt=n;doel=Math.max(heen,r5((k1.km+n.km)/eff+15))}else terug=true}
@@ -2504,7 +2513,8 @@ function doelTekst(r,naarNaam){const N=esc(naarNaam);
   let t=r.teVeel?`Laad <b>vol</b> (${fmt(r.vol)} km).`:`Laad minimaal tot <b>${fmt(r.doel)} km</b> actieradius.`;
   if(r.heenTeVer)t+=` <b>Ook met een volle accu haal je ${N} niet met ${RESERVE} km over</b>: plan heen een laadstop.`;
   else if(r.teVeel)t+=` Dan haal je ${N}, maar daarna heb je onderweg een laadstop nodig.`;
-  const uitleg=r.laadbaar?`Naar ${N} is ongeveer ${fmt(r.km1)} km; daar kun je weer laden, en je houdt minimaal ${RESERVE} km over.`
+  const uitleg=r.grens?`Naar ${N} is ongeveer ${fmt(r.km1)} km. Je laadt vlak voor de grens: hiermee rijd je naar ${N} en weer terug naar ${esc(r.stopNaam)} om opnieuw in Nederland te laden, met minimaal 15 km over. Met een lagere actieradius laadt de bus sneller, daarom laad je hier en niet eerder.`
+    :r.laadbaar?`Naar ${N} is ongeveer ${fmt(r.km1)} km; daar kun je weer laden, en je houdt minimaal ${RESERVE} km over.`
     :r.nxt?`Naar ${N} is ongeveer ${fmt(r.km1)} km. Daar heb je nog nooit geladen, dus je moet daarna nog door naar ${esc(r.nxt.l.naam)} (${fmt(r.nxt.km)} km) om te laden. Je houdt op ${N} minimaal ${RESERVE} km over.`
     :`Naar ${N} is ongeveer ${fmt(r.km1)} km; je houdt daar minimaal ${RESERVE} km over.${r.terug?' Daar heb je nog nooit geladen, dus op de terugweg laad je onderweg.':''}`;
   return `<p style="margin:0 0 6px">${t}</p><p class="note" style="margin:0">${uitleg} Gerekend met je verbruik van de laatste twee maanden (${Math.round(r.eff*100)}%).</p>`}
@@ -2526,12 +2536,20 @@ async function ldRekenen(){const q=$('#ldDest').value.trim(),res=$('#ldRes');if(
   let naar=null;const p=plekByNaam(q);if(p)naar=plLoc(p);else{res.innerHTML='<p class="note"><span class="spin"></span>Adres zoeken…</p>';try{const g=await pdok(q);if(g)naar={naam:q,lat:g.lat,lon:g.lon}}catch(e){}}
   if(!naar||!locOf(naar)&&!naar.plekId){res.innerHTML='<p class="note">Die plek kan ik niet vinden. Kies een opgeslagen plek of typ een volledig adres.</p>';return}
   const r=laadDoel(ldHier,naar);if(!r){res.innerHTML='<p class="note">De afstand naar die plek is onbekend (geen positie).</p>';return}
+  if(ladenNL()&&!r.laadbaar&&!kanLaden(ldHier)){res.innerHTML='<p class="note"><span class="spin"></span>Rekenen…</p>';const lB=await landVan(naar);
+    if(lB&&lB!=='NL'){const v=await laadstopVoorstel(ldHier,naar,Math.max(ldRad||0,r.vol||0));
+      if(v&&v.grens&&v.lijst.length){const eff=recentEff(),bereikNu=ldRad!=null?ldRad*eff-RESERVE:-1,c=v.lijst.find(x=>x.da<=bereikNu)||v.lijst[0];
+        const ld=laadDoel({naam:c.naam,lat:c.lat,lon:c.lon,grensStop:true},naar),nodig=Math.ceil((c.da/eff+RESERVE)/5)*5;
+        res.innerHTML=`<div style="padding:12px 14px;border-radius:12px;background:var(--card)"><p style="margin:0 0 6px"><b>Laad vlak voor de grens</b> bij <a href="${gmaps(c)}" target="_blank" rel="noopener">${esc(c.naam)}${c.plaats?', '+esc(c.plaats):''}</a>, na ongeveer ${fmt(Math.round(c.da))} km.</p>
+          <p style="margin:0 0 6px">${ldRad!=null&&ldRad>=nodig?`✓ Met ${fmt(ldRad)} km haal je die laadpaal; hier hoef je niet te laden.`:`Om daar te komen laad je hier eerst tot minimaal <b>${fmt(nodig)} km</b>${ldRad!=null?` (je hebt ${fmt(ldRad)} km)`:''}.`}</p>
+          ${ld?`<div style="margin-top:6px">Bij ${esc(c.naam)}: ${doelTekst(ld,naar.naam)}</div>`:''}</div>
+          <div style="padding:12px 14px;border-radius:12px;background:var(--card);margin-top:10px">${laadstopHtml(v).replace('<b>Laadstop onderweg:</b>','<b>Laadpalen vlak voor de grens:</b>')}</div>`;return}}}
   const ok=ldRad!=null&&ldRad>=r.doel;
   res.innerHTML=ok?`<div style="padding:12px 14px;border-radius:12px;background:var(--card)"><p style="margin:0 0 6px"><b>✓ Je hoeft niet te laden.</b> Je hebt ${fmt(ldRad)} km actieradius; voor ${esc(naar.naam)} is minimaal ${fmt(r.doel)} km nodig.</p><p class="note" style="margin:0">${r.laadbaar?`Naar ${esc(naar.naam)} is ongeveer ${fmt(r.km1)} km en daar kun je laden.`:r.nxt?`Naar ${esc(naar.naam)} is ongeveer ${fmt(r.km1)} km; daarna nog ${fmt(r.nxt.km)} km door naar ${esc(r.nxt.l.naam)} om te laden.`:`Naar ${esc(naar.naam)} is ongeveer ${fmt(r.km1)} km.`} Je houdt minimaal ${RESERVE} km over.</p></div>`
     :`<div style="padding:12px 14px;border-radius:12px;background:var(--card)">${doelTekst(r,naar.naam)}${ldRad!=null?`<p class="note" style="margin:6px 0 0">Je hebt nu ${fmt(ldRad)} km, dus laad nog minimaal ${fmt(r.doel-ldRad)} km bij.${(()=>{const SN=laadSnelheden(),k=ldHier&&(isWerk(ldHier)?'zaak':ldHier.plekId&&catOf(ldHier)==='Thuis'?'thuis':'p:'+fold(ldHier.naam||'')),g=k&&SN[k];if(!g)return'';const m=Math.ceil((r.doel-ldRad)/g.kmu*60/5)*5;return ` Hier laad je ${snelTxt(g)}, dus dat duurt ongeveer <b>${m>=60?Math.floor(m/60)+' u '+pad(m%60):m+' min'}</b>.`})()}</p>`:''}</div>`;ldLaadstops(r,naar)}
 let ldTok=0;
 async function ldLaadstops(r,naar){if(!(r.heenTeVer||r.teVeel||r.terug))return;const tok=++ldTok,res=$('#ldRes'),box=document.createElement('div');box.style.marginTop='10px';box.innerHTML='<p class="note"><span class="spin"></span>Laadstations zoeken…</p>';res.appendChild(box);
-  const doelBij=(c,naar2)=>{const ld=laadDoel({naam:c.naam,lat:c.lat,lon:c.lon},naar2);return ld?`<div style="margin-top:6px">Bij ${esc(c.naam)}: ${doelTekst(ld,naar2.naam)}</div>`:''};
+  const doelBij=(c,naar2)=>{const ld=laadDoel({naam:c.naam,lat:c.lat,lon:c.lon,grensStop:c.grensStop},naar2);return ld?`<div style="margin-top:6px">Bij ${esc(c.naam)}: ${doelTekst(ld,naar2.naam)}</div>`:''};
   let html='';
   if(r.heenTeVer){const v=await laadstopVoorstel(ldHier,naar,r.vol||ldRad||0);html+=`<div style="padding:12px 14px;border-radius:12px;background:var(--card);margin-bottom:10px"><b>Heen</b><br>${laadstopHtml(v)}${v&&v.lijst&&v.lijst[0]?doelBij(v.lijst[0],naar):''}</div>`}
   if(r.terug||r.teVeel){const T=thuisPlek(),terug=T?plLoc(T):ldHier,rest=Math.max(50,r.heenTeVer?RESERVE+20:r.doel-r.km1/r.eff);
@@ -2563,7 +2581,7 @@ $('#navBtn').addEventListener('click',async()=>{$('#navOv').classList.add('on');
   if(r0&&rad!=null&&rad<r0.doel&&!kanLaden(g.hier)){
     $('#navBody').innerHTML=`<p class="note"><span class="spin"></span>Je actieradius (${fmt(rad)} km) is te krap voor ${esc(navOpts[0].l.naam)}; laadstop zoeken…</p>`;
     const v=await laadstopVoorstel(g.hier,navOpts[0].l,rad);const c=v&&v.lijst&&v.lijst[0];
-    if(c){navStop=c;const ld=laadDoel({naam:c.naam,lat:c.lat,lon:c.lon},navOpts[0].l);
+    if(c){navStop=c;const ld=laadDoel({naam:c.naam,lat:c.lat,lon:c.lon,grensStop:c.grensStop},navOpts[0].l);
       warn=`<div style="margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--warnbg)"><b>⚡ Laadstop nodig</b><br>Met ${fmt(rad)} km kom je niet met ${RESERVE} km over aan. De route gaat via <b>${esc(c.naam)}${c.plaats?', '+esc(c.plaats):''}</b> (na ${fmt(Math.round(c.da))} km${c.prijs!=null?', '+eur(c.prijs)+'/kWh':''}${c.rating!=null?', ★ '+c.rating.toLocaleString('nl-NL',{maximumFractionDigits:1}):''}).${ld?(ld.teVeel?' Laad daar <b>vol</b>; ook dan heb je verderop nog een laadstop nodig.':` Laad daar minimaal tot <b>${fmt(ld.doel)} km</b>.`):''}</div>
         <div class="acts" style="margin-top:8px"><button class="btn small" type="button" data-nav="0" data-zonder="1">Toch zonder laadstop</button></div>`}
     else warn=`<p class="note" style="margin:8px 0 0;color:var(--warn)">⚡ Let op: met ${fmt(rad)} km kom je er niet ruim. Laad eerst tot minimaal ${fmt(r0.doel)} km.${v&&v.geenSleutel?' (Met een Open Charge Map-sleutel kan de app een laadstop in de route zetten.)':''}</p>`}
@@ -2586,7 +2604,7 @@ async function laadGok(rec){try{
   try{localStorage.setItem('km-laadw',key)}catch(e){}
   let html=`<p style="margin:0 0 10px">Vanaf ${esc(rec.loc.naam)} rijd je op dit moment meestal naar <b>${esc(dest.naam)}</b> (ongeveer ${fmt(r.km1)} km). Met ${fmt(rad)} km actieradius kom je daar niet met minimaal ${RESERVE} km aan${r.laadbaar?'':', en daar kun je niet laden'}.</p>`;
   if(kanLaden(rec.loc))html+=`<p style="margin:0 0 6px"><b>Laad hier eerst</b> ${r.teVeel?'<b>vol</b>; ook dan heb je onderweg nog een laadstop nodig.':`tot minimaal <b>${fmt(r.doel)} km</b> (nog ${fmt(r.doel-rad)} km bijladen).`}</p>`;
-  else{const v=await laadstopVoorstel(rec.loc,dest,rad);html+=laadstopHtml(v);const c=v&&v.lijst&&v.lijst[0];if(c){const ld=laadDoel({naam:c.naam,lat:c.lat,lon:c.lon},dest);if(ld)html+=`<div style="margin-top:8px">Bij ${esc(c.naam)}: ${doelTekst(ld,dest.naam)}</div>`}}
+  else{const v=await laadstopVoorstel(rec.loc,dest,rad);html+=laadstopHtml(v);const c=v&&v.lijst&&v.lijst[0];if(c){const ld=laadDoel({naam:c.naam,lat:c.lat,lon:c.lon,grensStop:c.grensStop},dest);if(ld)html+=`<div style="margin-top:8px">Bij ${esc(c.naam)}: ${doelTekst(ld,dest.naam)}</div>`}}
   html+=`<p class="note" style="margin:10px 0 0">Ga je ergens anders heen? Gebruik dan "Hoeveel laden?" of "Start navigatie" op het hoofdscherm.</p>`;
   askDialog('Waarschijnlijk laden nodig',html,[{label:'Oké',primary:true}],true)}catch(e){}}
 
@@ -2685,7 +2703,7 @@ async function laadCheck(rec){try{
   if(!stopVan&&titel==='Laden nodig'){titel='Krappe actieradius';html+='<p style="margin:0 0 10px">Je komt waarschijnlijk rond, maar met weinig over.</p>'}
   if(stopVan&&stopNaar!==thuis){const i0=stopVan===start?0:-1,Rh=routeKm([stopVan,...stops]);
     if(Rh&&bereik>=naarR(Rh.tot)+10){bereik=bereik-naarR(Rh.tot);stopVan=stops[stops.length-1];stopNaar=thuis;html+='<p style="margin:0 0 10px">Heen red je het, terug niet: laad bij je afspraak of op de terugweg.</p>'}}
-  if(stopVan){const v=await laadstopVoorstel(stopVan,stopNaar,bereik);html+=laadstopHtml(v);if(v&&v.lijst&&v.lijst[0]){const ld=laadDoel({naam:v.lijst[0].naam,lat:v.lijst[0].lat,lon:v.lijst[0].lon},stopNaar);if(ld)html+=`<div style="margin-top:8px">Bij ${esc(v.lijst[0].naam)}: ${doelTekst(ld,stopNaar.naam)}</div>`}}
+  if(stopVan){const v=await laadstopVoorstel(stopVan,stopNaar,bereik);html+=laadstopHtml(v);if(v&&v.lijst&&v.lijst[0]){const ld=laadDoel({naam:v.lijst[0].naam,lat:v.lijst[0].lat,lon:v.lijst[0].lon,grensStop:v.lijst[0].grensStop},stopNaar);if(ld)html+=`<div style="margin-top:8px">Bij ${esc(v.lijst[0].naam)}: ${doelTekst(ld,stopNaar.naam)}</div>`}}
   askDialog(titel,html,[{label:'Oké',primary:true}],true);
 }catch(e){}}
 async function agendaRange(d){
