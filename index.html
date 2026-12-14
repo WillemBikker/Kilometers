@@ -2487,16 +2487,21 @@ function volgendLaadpunt(dest){const D=locOf(dest);if(!D)return null;const ids=l
   for(const id of ids){const p=plekBy(id);if(p&&hasLoc(p)&&!(dest.plekId===id))cand.push(plLoc(p))}
   for(const c of eigenLaadplekken())cand.push({naam:c.naam,lat:c.lat,lon:c.lon});
   let best=null;for(const c of cand){const k=kmBetween(dest,c);if(k&&(!best||k.km<best.km))best={l:c,km:k.km}}return best}
-function laadDoel(van,naar){const k1=kmBetween(van,naar);if(!k1)return null;const eff=recentEff(),r5=v=>Math.ceil(v/5)*5,laadbaar=kanLaden(naar);
-  let doel=r5(k1.km/eff+RESERVE),nxt=null;
-  if(!laadbaar){nxt=volgendLaadpunt(naar);if(nxt)doel=Math.max(doel,r5((k1.km+nxt.km)/eff+15))}
-  return{km1:k1.km,why:k1.why,eff,laadbaar,nxt,doel,vol:num(maxr)||null}}
-function doelTekst(r,naarNaam){let t=`Laad minimaal tot <b>${fmt(r.doel)} km</b> actieradius.`;
-  const uitleg=r.laadbaar?`Naar ${esc(naarNaam)} is ongeveer ${fmt(r.km1)} km; daar kun je weer laden, en je houdt minimaal ${RESERVE} km over.`
-    :r.nxt?`Naar ${esc(naarNaam)} is ongeveer ${fmt(r.km1)} km. Daar heb je nog nooit geladen, dus je moet daarna nog door naar ${esc(r.nxt.l.naam)} (${fmt(r.nxt.km)} km) om te laden. Je houdt op ${esc(naarNaam)} minimaal ${RESERVE} km over.`
-    :`Naar ${esc(naarNaam)} is ongeveer ${fmt(r.km1)} km; je houdt minimaal ${RESERVE} km over. Er is geen bekende laadplek na deze bestemming.`;
-  const vol=r.vol&&r.doel>r.vol?` <b>Dat is meer dan een volle accu (${fmt(r.vol)} km)</b>: laad vol en plan onderweg nog een laadstop.`:'';
-  return `<p style="margin:0 0 6px">${t}${vol}</p><p class="note" style="margin:0">${uitleg} Gerekend met je verbruik van de laatste twee maanden (${Math.round(r.eff*100)}%).</p>`}
+function laadDoel(van,naar){const k1=kmBetween(van,naar);if(!k1)return null;const eff=recentEff(),r5=v=>Math.ceil(v/5)*5,laadbaar=kanLaden(naar),vol=num(maxr)||null;
+  const heen=r5(k1.km/eff+RESERVE);let doel=heen,nxt=null,terug=false;
+  if(!laadbaar){const n=volgendLaadpunt(naar);
+    /* alleen doorrekenen naar het volgende laadpunt als dat met één accu te halen is; anders laad je op de terugweg onderweg */
+    if(n&&(!vol||(k1.km+n.km)/eff+15<=vol)){nxt=n;doel=Math.max(heen,r5((k1.km+n.km)/eff+15))}else terug=true}
+  const teVeel=!!vol&&doel>vol;if(teVeel)doel=vol;
+  return{km1:k1.km,why:k1.why,eff,laadbaar,nxt,terug,doel,vol,teVeel,heenTeVer:!!vol&&heen>vol}}
+function doelTekst(r,naarNaam){const N=esc(naarNaam);
+  let t=r.teVeel?`Laad <b>vol</b> (${fmt(r.vol)} km).`:`Laad minimaal tot <b>${fmt(r.doel)} km</b> actieradius.`;
+  if(r.heenTeVer)t+=` <b>Ook met een volle accu haal je ${N} niet met ${RESERVE} km over</b>: plan heen een laadstop.`;
+  else if(r.teVeel)t+=` Dan haal je ${N}, maar daarna heb je onderweg een laadstop nodig.`;
+  const uitleg=r.laadbaar?`Naar ${N} is ongeveer ${fmt(r.km1)} km; daar kun je weer laden, en je houdt minimaal ${RESERVE} km over.`
+    :r.nxt?`Naar ${N} is ongeveer ${fmt(r.km1)} km. Daar heb je nog nooit geladen, dus je moet daarna nog door naar ${esc(r.nxt.l.naam)} (${fmt(r.nxt.km)} km) om te laden. Je houdt op ${N} minimaal ${RESERVE} km over.`
+    :`Naar ${N} is ongeveer ${fmt(r.km1)} km; je houdt daar minimaal ${RESERVE} km over.${r.terug?' Daar heb je nog nooit geladen, dus op de terugweg laad je onderweg.':''}`;
+  return `<p style="margin:0 0 6px">${t}</p><p class="note" style="margin:0">${uitleg} Gerekend met je verbruik van de laatste twee maanden (${Math.round(r.eff*100)}%).</p>`}
 let ldHier=null;
 async function ldGok(){/* waar ben ik en waar ga ik waarschijnlijk heen */
   const L=[...entries].sort(cmp),last=L[L.length-1];let c=null;try{c=await getPosC()}catch(e){}
@@ -2545,7 +2550,7 @@ $('#navBtn').addEventListener('click',async()=>{$('#navOv').classList.add('on');
     $('#navBody').innerHTML=`<p class="note"><span class="spin"></span>Je actieradius (${fmt(rad)} km) is te krap voor ${esc(navOpts[0].l.naam)}; laadstop zoeken…</p>`;
     const v=await laadstopVoorstel(g.hier,navOpts[0].l,rad);const c=v&&v.lijst&&v.lijst[0];
     if(c){navStop=c;const ld=laadDoel({naam:c.naam,lat:c.lat,lon:c.lon},navOpts[0].l);
-      warn=`<div style="margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--warnbg)"><b>⚡ Laadstop nodig</b><br>Met ${fmt(rad)} km kom je niet met ${RESERVE} km over aan. De route gaat via <b>${esc(c.naam)}${c.plaats?', '+esc(c.plaats):''}</b> (na ${fmt(Math.round(c.da))} km${c.prijs!=null?', '+eur(c.prijs)+'/kWh':''}${c.rating!=null?', ★ '+c.rating.toLocaleString('nl-NL',{maximumFractionDigits:1}):''}).${ld?(ld.vol&&ld.doel>ld.vol?' Laad daar <b>vol</b>; ook dan heb je verderop nog een laadstop nodig.':` Laad daar minimaal tot <b>${fmt(ld.doel)} km</b>.`):''}</div>
+      warn=`<div style="margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--warnbg)"><b>⚡ Laadstop nodig</b><br>Met ${fmt(rad)} km kom je niet met ${RESERVE} km over aan. De route gaat via <b>${esc(c.naam)}${c.plaats?', '+esc(c.plaats):''}</b> (na ${fmt(Math.round(c.da))} km${c.prijs!=null?', '+eur(c.prijs)+'/kWh':''}${c.rating!=null?', ★ '+c.rating.toLocaleString('nl-NL',{maximumFractionDigits:1}):''}).${ld?(ld.teVeel?' Laad daar <b>vol</b>; ook dan heb je verderop nog een laadstop nodig.':` Laad daar minimaal tot <b>${fmt(ld.doel)} km</b>.`):''}</div>
         <div class="acts" style="margin-top:8px"><button class="btn small" type="button" data-nav="0" data-zonder="1">Toch zonder laadstop</button></div>`}
     else warn=`<p class="note" style="margin:8px 0 0;color:var(--warn)">⚡ Let op: met ${fmt(rad)} km kom je er niet ruim. Laad eerst tot minimaal ${fmt(r0.doel)} km.${v&&v.geenSleutel?' (Met een Open Charge Map-sleutel kan de app een laadstop in de route zetten.)':''}</p>`}
   else if(r0&&rad!=null&&rad<r0.doel)warn=`<p class="note" style="margin:8px 0 0;color:var(--warn)">⚡ Laad hier eerst tot minimaal ${fmt(r0.doel)} km (je hebt ${fmt(rad)} km).</p>`;
@@ -2566,7 +2571,7 @@ async function laadGok(rec){try{
   const r=laadDoel(rec.loc,dest),rad=num(rec.radius);if(!r||rad>=r.doel)return;
   try{localStorage.setItem('km-laadw',key)}catch(e){}
   let html=`<p style="margin:0 0 10px">Vanaf ${esc(rec.loc.naam)} rijd je op dit moment meestal naar <b>${esc(dest.naam)}</b> (ongeveer ${fmt(r.km1)} km). Met ${fmt(rad)} km actieradius kom je daar niet met minimaal ${RESERVE} km aan${r.laadbaar?'':', en daar kun je niet laden'}.</p>`;
-  if(kanLaden(rec.loc))html+=`<p style="margin:0 0 6px"><b>Laad hier eerst</b> ${r.vol&&r.doel>r.vol?'<b>vol</b>; ook dan heb je onderweg nog een laadstop nodig.':`tot minimaal <b>${fmt(r.doel)} km</b> (nog ${fmt(r.doel-rad)} km bijladen).`}</p>`;
+  if(kanLaden(rec.loc))html+=`<p style="margin:0 0 6px"><b>Laad hier eerst</b> ${r.teVeel?'<b>vol</b>; ook dan heb je onderweg nog een laadstop nodig.':`tot minimaal <b>${fmt(r.doel)} km</b> (nog ${fmt(r.doel-rad)} km bijladen).`}</p>`;
   else{const v=await laadstopVoorstel(rec.loc,dest,rad);html+=laadstopHtml(v);const c=v&&v.lijst&&v.lijst[0];if(c){const ld=laadDoel({naam:c.naam,lat:c.lat,lon:c.lon},dest);if(ld)html+=`<div style="margin-top:8px">Bij ${esc(c.naam)}: ${doelTekst(ld,dest.naam)}</div>`}}
   html+=`<p class="note" style="margin:10px 0 0">Ga je ergens anders heen? Gebruik dan "Hoeveel laden?" of "Start navigatie" op het hoofdscherm.</p>`;
   askDialog('Waarschijnlijk laden nodig',html,[{label:'Oké',primary:true}],true)}catch(e){}}
