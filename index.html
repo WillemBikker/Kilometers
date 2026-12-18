@@ -221,6 +221,7 @@ a.btn{text-decoration:none}
     <label class="btn ghost" for="cam">Foto van de teller</label>
     <button class="btn ghost" id="navBtn" type="button">Start navigatie</button>
     <button class="btn ghost ev-only" id="ldBtn" type="button">Hoeveel laden?</button>
+    <button class="btn ghost ev-only" id="olBtn" type="button">Opgeladen</button>
   </div>
   <input id="cam" type="file" accept="image/*" class="hide">
   <p class="sdinfo hide" id="procMsg" role="status"></p>
@@ -585,6 +586,15 @@ a.btn{text-decoration:none}
   <div id="navBody"></div>
   <div class="f" style="margin-top:10px"><label for="navDest">Ergens anders heen?</label><input id="navDest" list="ldList" autocomplete="off" placeholder="Kies een plek of typ een adres"></div>
   <div class="acts2" style="margin-top:12px"><button class="btn small" type="button" id="navOther">Navigeer hierheen</button><div class="r"><button class="btn" type="button" id="navClose">Sluiten</button></div></div></div></div>
+<div class="ov" id="olOv" role="dialog" aria-modal="true" aria-labelledby="olT" style="z-index:10"><div class="sheet" style="max-width:520px;max-height:92vh;overflow:auto"><h3 id="olT">Opgeladen</h3>
+  <div id="olWaar" class="note" style="margin:0 0 10px"></div>
+  <div class="f"><label for="olRad">Actieradius na het laden (km)</label><div class="fbar" style="margin:0"><input id="olRad" inputmode="numeric" autocomplete="off" style="flex:1;min-width:0;font-size:22px" placeholder="bijv. 180"><button class="btn" type="button" id="olVol">Volledig opgeladen</button></div><small class="note" id="olBij" style="display:block;margin-top:4px"></small></div>
+  <div id="olReden"></div>
+  <details id="olMeer"><summary style="cursor:pointer;font-weight:600;margin:6px 0">Kosten en laadtijd</summary>
+    <div class="two"><div class="f"><label for="olKost">Laadkosten (€)</label><input id="olKost" inputmode="decimal" autocomplete="off"></div><div class="f"><label for="olKwh">Geladen (kWh)</label><input id="olKwh" inputmode="decimal" autocomplete="off"></div></div>
+    <div class="two"><div class="f"><label for="olMin">Laadtijd</label><input id="olMin" autocomplete="off" placeholder="bijv. 45 of 1:20"></div><div class="f"><label for="olPaal">Laadpaal</label><input id="olPaal" autocomplete="off" list="paalList"></div></div>
+    <p class="note" id="olKostNote" style="margin:0"></p></details>
+  <div class="acts2" style="margin-top:12px"><button class="btn" type="button" id="olAnn">Annuleren</button><div class="r"><button class="btn pri" type="button" id="olOk">Opslaan</button></div></div></div></div>
 <div class="ov" id="ldOv" role="dialog" aria-modal="true" aria-labelledby="ldT" style="z-index:10"><div class="sheet" style="max-width:520px"><h3 id="ldT">Hoeveel laden?</h3>
   <div id="ldWaar" class="note" style="margin:0 0 10px"></div>
   <div class="f"><label for="ldDest">Waar ga je heen?</label><input id="ldDest" list="ldList" autocomplete="off" placeholder="Kies een plek of typ een adres"><datalist id="ldList"></datalist></div>
@@ -1057,7 +1067,7 @@ fig('#g5',(W,H)=>{
   const step=(x1-x0)>30?10:5;for(let v=x0;v<=x1;v+=step)out+=T(X(v),H-P.b+16,v+'°C',v===x0?'start':v+step>x1?'end':'middle');
   return out;
 });
-function fullPoints(s){return s.filter(e=>e.laden&&!e.deelLading&&num(e.radius)!=null&&(num(e.accu)==null||e.accu>=80)).map(e=>({e,v:num(e.accu)?e.radius*100/e.accu:e.radius}))}
+function fullPoints(s){return s.filter(e=>e.laden&&!e.deelLading&&!e.volAuto&&num(e.radius)!=null&&(num(e.accu)==null||e.accu>=80)).map(e=>({e,v:num(e.accu)?e.radius*100/e.accu:e.radius}))}
 const tms=e=>{const[y,mo,d]=e.datum.split('-').map(Number),[hh,mm]=(e.tijd||'12:00').split(':').map(Number);return new Date(y,mo-1,d,hh||0,mm||0).getTime()};
 fig('#g4',(W,H)=>{
   {const es=estimate(lastS);kpi('g4',es.full?`±${fmt(es.full)} km<small>volle accu, jouw rijstijl</small>`:maxr?`${fmt(maxr)} km<small>huidig maximum</small>`:'')}
@@ -2033,7 +2043,7 @@ function render(){try{renderXlCard()}catch(e){}try{applySla()}catch(e){}try{appl
     const bad=is.find(x=>x.k==='e'),w=is[0];
     const th=e.fotoId?`<div class="thumb" style="background-image:url('${BLOB}${encodeURIComponent(e.fotoId)}')"></div>`:'<div class="thumb">–</div>';
     return `<button class="row ${e.geschat?'est':bad?'bad':w?'att':''}" data-id="${esc(e.id)}" type="button">${th}
-      <div><div class="st">${fmt(e.stand)} km${e.geschat?'<span class="tag">geschat</span>':''}${e.correcties&&e.correcties.length?'<span class="tag">gecorrigeerd</span>':''}</div><div class="meta">${esc(fdate(e.datum))}${e.tijd?' '+esc(e.tijd):''}${num(e.radius)!=null?' · radius '+fmt(e.radius)+' km':''}${num(e.accu)!=null?' · '+fmt(e.accu)+'%':''}${e.laden?' · geladen':''}${e.sd?' · privé (SLA)':''}${e.ander?' · andere gebruiker'+(e.bestuurder?' ('+esc(e.bestuurder)+')':''):''}${e.weg?' · '+esc(e.weg.toLowerCase()):''}${e.omschrijving?' · '+esc(e.omschrijving):''}${e.loc&&e.loc.naam?(van?' · van '+esc(van)+' naar '+esc(e.loc.naam):' · bij '+esc(e.loc.naam))+(catOf(e.loc)?' ('+esc(catOf(e.loc).toLowerCase())+')':''):''}${e.route?'<br>Route: '+esc(e.route):''}</div>
+      <div><div class="st">${fmt(e.stand)} km${e.geschat?'<span class="tag">geschat</span>':''}${e.correcties&&e.correcties.length?'<span class="tag">gecorrigeerd</span>':''}</div><div class="meta">${esc(fdate(e.datum))}${e.tijd?' '+esc(e.tijd):''}${num(e.radius)!=null?' · radius '+fmt(e.radius)+' km':''}${num(e.accu)!=null?' · '+fmt(e.accu)+'%':''}${e.laden&&!e.opgeladen?' · geladen':''}${e.laadKost!=null?' · '+eur(e.laadKost):''}${e.sd?' · privé (SLA)':''}${e.ander?' · andere gebruiker'+(e.bestuurder?' ('+esc(e.bestuurder)+')':''):''}${e.weg?' · '+esc(e.weg.toLowerCase()):''}${e.omschrijving?' · '+esc(e.omschrijving):''}${e.loc&&e.loc.naam?(e.opgeladen?' · opgeladen bij '+esc(e.loc.naam):van?' · van '+esc(van)+' naar '+esc(e.loc.naam):' · bij '+esc(e.loc.naam))+(catOf(e.loc)?' ('+esc(catOf(e.loc).toLowerCase())+')':''):''}${e.route?'<br>Route: '+esc(e.route):''}</div>
       ${w?`<div class="flag ${bad?'e':'w'}">${esc(w.t)} Tik om aan te passen.</div>`:''}</div>
       <div class="diff">${e.diff==null?'':'+'+fmt(e.diff)+' km'}</div></button>`}).join('');
 }
@@ -2493,6 +2503,46 @@ function laadstopHtml(v){if(!v)return'';const L=v.lijst;const nlNote=v.geenNL?'<
   else if(!L.length)h+='<small>Geen geschikte snellader gevonden langs de route.</small>';
   return h}
 
+
+/* ---------- knop Opgeladen: lading zonder rit ---------- */
+let ol=null;
+function volVerwacht(){const F=fullPoints(lastS).filter(x=>!x.e.volAuto).slice(-5);return F.length?Math.round(F.reduce((a,x)=>a+x.v,0)/F.length):num(maxr)}
+function olUpd(){if(!ol)return;const r=parseFloat($('#olRad').value),bij=r-(ol.voor??0);
+  $('#olBij').textContent=ol.voor!=null&&r>0?(bij>0?`+${fmt(Math.round(bij))} km bijgeladen (was ${fmt(ol.voor)} km)`:`Dat is niet meer dan je had (${fmt(ol.voor)} km).`):'';
+  const vv=volVerwacht(),deel=r>0&&vv&&r<vv*.93&&!ol.vol;
+  if(deel){const R=laadRedenen();$('#olReden').innerHTML=`<div class="sug" style="margin:0 0 10px"><p style="margin:0 0 6px">Niet helemaal vol (normaal ${fmt(vv)} km). Waardoor?</p><div class="acts">${R.map(x=>`<button class="btn small${ol.reden===x.naam?' pri':''}" type="button" data-olr="${esc(x.naam)}">${esc(x.naam)}</button>`).join('')}</div></div>`}
+  else $('#olReden').innerHTML='';
+  if(!ol.kostHand&&!ol.zaak&&bij>3&&cap&&maxr){const kwh=Math.round(bij/maxr*cap*1.1*10)/10;if(!ol.kwhHand)$('#olKwh').value=String(kwh).replace('.',',');
+    const k=parseFloat($('#olKwh').value.replace(',','.')),q=eigenPrijs($('#olPaal').value),t=q?null:opTarief($('#olPaal').value,'NL'),pr=q?q.pkwh:t?t.p:null;
+    if(pr!=null&&k>0){$('#olKost').value=(Math.round(k*pr*100)/100).toFixed(2).replace('.',',');ol.kostGeschat=true;$('#olKostNote').textContent=`Geschat: ${String(k).replace('.',',')} kWh × ${eur(pr)} (${q?'wat je hier eerder betaalde':'richtprijs '+t.n}). Pas aan als je de echte kosten weet.`}}
+  if(ol.zaak)$('#olKostNote').textContent='Geladen op de zaak: geen kosten.'}
+$('#olBtn').addEventListener('click',async()=>{const L=[...entries].sort(cmp),last=L[L.length-1];if(!last){alert('Voer eerst een stand in.');return}
+  ol={last,voor:num(last.radius),loc:last.loc?{...last.loc}:null};['#olRad','#olKost','#olKwh','#olMin','#olPaal'].forEach(id=>$(id).value='');$('#olReden').innerHTML='';$('#olBij').textContent='';$('#olKostNote').textContent='';$('#olMeer').open=false;
+  $('#olVol').textContent=`Volledig opgeladen${volVerwacht()?` (${fmt(volVerwacht())} km)`:''}`;
+  $('#olWaar').innerHTML='<span class="spin"></span>Locatie bepalen…';$('#olOv').classList.add('on');setTimeout(()=>$('#olRad').focus(),100);
+  let c=null;try{c=await getPosC()}catch(e){}const o=ol;if(o!==ol)return;
+  if(c){const n=nearest({lat:c.lat,lon:c.lon});if(n&&hav(c,n.p)<.4)o.loc=plLoc(n.p);o.gps=c}
+  o.zaak=isWerk(o.loc)||(c&&werkPlek()&&hasLoc(werkPlek())&&hav(c,werkPlek())<.3);
+  $('#olWaar').innerHTML=`Bij <b>${esc(o.loc&&o.loc.naam||'onbekende plek')}</b> · kilometerstand ${fmt(last.stand)} (blijft gelijk)${o.voor!=null?` · laatste actieradius ${fmt(o.voor)} km`:''}.`;
+  if(!o.zaak&&c&&LOCAL&&localStorage.getItem('km-ocm')){try{const L2=await (await fetch('https://api.openchargemap.io/v3/poi/?'+new URLSearchParams({output:'json',key:localStorage.getItem('km-ocm'),latitude:c.lat,longitude:c.lon,distance:'0.3',distanceunit:'KM',maxresults:'3',compact:'false',verbose:'false'}))).json();
+    const x=(L2||[])[0];if(x&&ol===o&&!$('#olPaal').value){const op=(x.OperatorInfo&&x.OperatorInfo.Title)||'',t=(x.AddressInfo&&x.AddressInfo.Title)||'';$('#olPaal').value=(op&&!fold(t).includes(fold(op).split(' ')[0])?op+' ':'')+t;olUpd()}}catch(e){}}
+  olUpd()});
+$('#olVol').addEventListener('click',()=>{if(!ol)return;const v=volVerwacht();if(!v){$('#olRad').focus();return}$('#olRad').value=String(v);ol.vol=true;ol.reden='';olUpd()});
+$('#olRad').addEventListener('input',()=>{if(ol){ol.vol=false;olUpd()}});
+$('#olKost').addEventListener('input',()=>{if(ol){ol.kostHand=true;ol.kostGeschat=false;$('#olKostNote').textContent=''}});
+$('#olKwh').addEventListener('input',()=>{if(ol){ol.kwhHand=true;olUpd()}});$('#olPaal').addEventListener('change',olUpd);
+$('#olReden').addEventListener('click',ev=>{const b=ev.target.closest('[data-olr]');if(!b||!ol)return;ol.reden=ol.reden===b.dataset.olr?'':b.dataset.olr;olUpd()});
+$('#olAnn').addEventListener('click',()=>{$('#olOv').classList.remove('on');ol=null});
+$('#olOk').addEventListener('click',async()=>{if(!ol)return;const r=parseFloat($('#olRad').value);if(!(r>0)){$('#olRad').focus();return}
+  const n=v=>{const x=parseFloat(String(v).replace(/\s|€/g,'').replace(',','.'));return isNaN(x)?null:x},nu=new Date(),last=ol.last,lm=leesMin($('#olMin').value);
+  const rec={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),datum:today(),tijd:pad(nu.getHours())+':'+pad(nu.getMinutes()),stand:last.stand,radius:r,laden:true,opgeladen:true,
+    loc:ol.loc||last.loc,...(ol.loc?{van:ol.loc}:{}),...(ol.vol?{volAuto:true}:{}),
+    ...(n($('#olKost').value)!=null&&!ol.zaak?{laadKost:n($('#olKost').value),...(ol.kostGeschat?{laadKostGeschat:true}:{})}:{}),...(n($('#olKwh').value)!=null?{laadKwh:n($('#olKwh').value)}:{}),
+    ...(lm>0?{laadMin:lm}:{}),...($('#olPaal').value.trim()?{laadPaal:$('#olPaal').value.trim()}:{}),
+    ...(ol.reden?{laadReden:ol.reden,...(laadRedenTelt(ol.reden)?{}:{deelLading:true})}:{}),...(last.sd?{sd:true}:{})};
+  if(last.datum>rec.datum||(last.datum===rec.datum&&(last.tijd||'')>rec.tijd))rec.tijd=last.tijd||rec.tijd;
+  await store.put(rec);$('#olOv').classList.remove('on');ol=null;
+  const m=$('#procMsg');if(m){m.textContent=`Opgeladen tot ${fmt(r)} km opgeslagen.`;m.classList.remove('hide');setTimeout(()=>m.classList.add('hide'),4000)}});
 /* ---------- laaddoel: tot hoeveel moet ik laden? ---------- */
 const RESERVE=30;
 function laadPlekIds(){const ids=new Set(),s=lastS.filter(e=>!e.geschat);
